@@ -82,8 +82,7 @@ auto DataIO::Parser::feed(uint8_t data) -> void
 }
 
 
-auto DataIO::Parser::feed_all(uint8_t *data, int size,
-                              void (*on_frame_parsed)(std::deque<uint8_t>)) -> void
+auto DataIO::Parser::feed_all(uint8_t *data, int size) -> void
 {
     for (int i = 0; i < size; i++)
     {
@@ -91,10 +90,16 @@ auto DataIO::Parser::feed_all(uint8_t *data, int size,
         if (m_parse_done)
         {
             m_parse_done = false;
-            on_frame_parsed(m_payloads);
+            m_on_frame_parsed(m_payloads);
             m_payloads.clear();
         }
     }
+}
+
+
+auto DataIO::Parser::register_callback(frame_handler on_frame_parsed) -> void
+{
+    m_on_frame_parsed = on_frame_parsed;
 }
 
 

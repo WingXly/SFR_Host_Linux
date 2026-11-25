@@ -1,4 +1,4 @@
-#pragma
+#pragma once
 
 #include <deque>
 #include <iostream>
@@ -18,13 +18,16 @@ namespace DataIO
 
     class Parser
     {
+        private: using deque = std::deque<uint8_t>;
+        private: using frame_handler = void (*)(deque&);
+
         private:
-            uint8_t m_buffer[20];
             parser_state_t m_state;
             uint8_t m_expected_len;
             uint8_t XOR;
-            std::deque<uint8_t> m_payloads;
+            deque m_payloads;
             bool m_parse_done = false;
+            void (*m_on_frame_parsed)(std::deque<uint8_t>&);
 
         private: Parser();
 
@@ -34,8 +37,8 @@ namespace DataIO
 
         public: static auto instance() -> Parser&;
         private: auto feed(uint8_t data) -> void;
-        public: void feed_all(uint8_t* data, int size, void (*on_frame_parsed)(std::deque<uint8_t>));
-        #define feedall(data, on_frame_parsed) feed_all(data, sizeof(data), on_frame_parsed)
+        public: auto feed_all(uint8_t* data, int size) -> void;
+        public: auto register_callback(frame_handler on_frame_parsed) -> void;
     };
 
 

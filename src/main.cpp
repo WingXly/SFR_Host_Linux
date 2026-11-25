@@ -6,8 +6,7 @@
 
 
 
-
-void on_frame_parsed(std::deque<uint8_t> payload)
+auto on_frame_parsed(std::deque<uint8_t>& payload) -> void
 {
     // 数据包
     if (payload.size() == 4) {
@@ -32,8 +31,11 @@ auto main() -> int
     std::cout << "已启动" << std::endl;
 
     auto& parser = DataIO::Parser::instance();
+    parser.register_callback(on_frame_parsed);
 
-    uint8_t data[] = {0xAA, 0x55, 0x05, 0x11, 0x94, 0x01, 0xF4, 0x75, 0x0D};
+    uint8_t data1[] = {0xAA, 0x55, 0x05, 0x11, 0x94, 0x01, 0xF4, 0x75};
+    uint8_t data2[] = {0x0D, 0xAA, 0x55, 0x05, 0x11, 0x94, 0x01, 0xF4, 0x75, 0x0D};
 
-    parser.feedall(data, on_frame_parsed);
+    parser.feed_all(data1, sizeof(data1));
+    parser.feed_all(data2, sizeof(data2));
 }
