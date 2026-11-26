@@ -22,23 +22,23 @@ namespace DataIO
         private: using frame_handler = void (*)(deque&);
 
         private:
-            parser_state_t m_state;
-            uint8_t m_expected_len;
-            uint8_t XOR;
-            deque m_payloads;
-            bool m_parse_done = false;
-            void (*m_on_frame_parsed)(std::deque<uint8_t>&);
+            parser_state_t   m_state;
+            uint8_t          m_expected_len;
+            uint8_t          XOR;
+            deque            m_payloads;
+            bool             m_parse_done;
+            frame_handler    m_on_frame_parsed;
 
         private: Parser();
 
-        // 采用单例模式
-        Parser(const Parser&) = delete;
+        // 单例模式
+        Parser(const Parser&)            = delete;
         Parser& operator=(const Parser&) = delete;
-
         public: static auto instance() -> Parser&;
-        private: auto feed(uint8_t data) -> void;
-        public: auto feed_all(uint8_t* data, int size) -> void;
-        public: auto register_callback(frame_handler on_frame_parsed) -> void;
+        
+        private: auto       feed(uint8_t data)                               -> void;
+        public: auto        feed_all(uint8_t* data, int size)                -> void;
+        public: auto        register_callback(frame_handler on_frame_parsed) -> void;
     };
 
 

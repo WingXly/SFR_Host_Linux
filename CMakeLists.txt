@@ -11,6 +11,7 @@ add_executable(${CMAKE_PROJECT_NAME})
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     src/main.cpp
     src/processor.cpp
+    src/devices.cpp
 )
 
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
@@ -19,3 +20,7 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 
 
 target_compile_features(${CMAKE_PROJECT_NAME} PRIVATE cxx_std_17)
+
+if(MSVC)
+    target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE /utf-8)
+endif()
