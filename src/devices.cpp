@@ -66,3 +66,9 @@ auto Device::Serial::close_() -> void
 {
     close(fd);
 }
+
+
+auto Device::Serial::read_(std::uint8_t* buf, unsigned int size)
+{
+    return read(fd, buf, size);
+}

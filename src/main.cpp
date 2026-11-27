@@ -1,5 +1,6 @@
 #include "processor.hpp"
 #include "devices.hpp"
+#include "system.hpp"
 
 #include <iostream>
 #include <cstdint>
@@ -28,24 +29,16 @@ auto on_frame_parsed(std::deque<uint8_t>& payload) -> void
 
 auto main() -> int
 {
-    std::cout << "已启动" << std::endl;
+    System::set_sigint_handler();
 
     auto& parser = DataIO::Parser::instance();
     parser.register_callback(on_frame_parsed);
 
-    /* 测试用例
-    uint8_t data1[] = {0xAA, 0x55, 0x05, 0x11, 0x94, 0x01, 0xF4, 0x75};
-    uint8_t data2[] = {0x0D, 0xAA, 0x55, 0x05, 0x11, 0x94, 0x01, 0xF4, 0x75, 0x0D};
-
-    parser.feed_all(data1, sizeof(data1));
-    parser.feed_all(data2, sizeof(data2));
-    */
-
     Device::Serial stm32("/dev/ttyUSB0");
 
     static std::uint8_t buf[256] = {};
-    for (;;) {
-        auto n = read(stm32.fd, buf, sizeof(buf)); // 因为设置了 VMIN=1，如果没有数据，程序会卡在这里（阻塞），直到读到数据或出错。
+    while (System::keep_running) {
+        auto n = stm32.read_(buf, sizeof(buf));
 
         if (n > 0) {
             parser.feed_all(buf, static_cast<int>(n));
@@ -65,4 +58,6 @@ auto main() -> int
             return 1;
         }
     }
+
+    printf("手动退出\n");
 }

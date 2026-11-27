@@ -12,6 +12,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     src/main.cpp
     src/processor.cpp
     src/devices.cpp
+    src/system.cpp
 )
 
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
