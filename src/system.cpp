@@ -28,7 +28,7 @@ void System::set_sigint_handler()
     // 5. 正式注册信号
     if (sigaction(SIGINT, &sa, NULL) == -1) {
         perror("sigaction");
-        return 1;
+        return;
     }
 
     printf("程序已启动。按 Ctrl+C 退出。\n");

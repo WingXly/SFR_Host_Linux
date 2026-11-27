@@ -19,6 +19,6 @@ namespace Device
         public: Serial(const char port[]);
 
         public: auto close_() -> void;
-        public: auto read_(std::uint8_t* buf, unsigned int size);
+        public: auto read_(std::uint8_t* buf, unsigned int size) -> ssize_t;
     };
 }
