@@ -20,7 +20,7 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 )
 
 
-target_compile_features(${CMAKE_PROJECT_NAME} PRIVATE cxx_std_17)
+target_compile_features(${CMAKE_PROJECT_NAME} PRIVATE cxx_std_20)
 
 if(MSVC)
     target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE /utf-8)

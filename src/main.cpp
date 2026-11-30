@@ -4,6 +4,7 @@
 
 #include <iostream>
 #include <cstdint>
+#include <deque>
 
 
 
@@ -34,12 +35,11 @@ auto main() -> int
     auto& parser = DataIO::Parser::instance();
     parser.register_callback(on_frame_parsed);
 
-    Device::Serial stm32("/dev/ttyUSB0");
+    Device::Serial ch20("/dev/ttyUSB0");
 
-    static std::uint8_t buf[256] = {};
+    static uint8_t buf[256] = {};
     while (System::keep_running) {
-        auto n = stm32.read_(buf, sizeof(buf));
-
+        ssize_t n = ch20.read(buf, sizeof(buf));
         if (n > 0) {
             parser.feed_all(buf, static_cast<int>(n));
         }
@@ -48,13 +48,13 @@ auto main() -> int
                 continue;
             } else {
                 std::perror("read serial port");
-                stm32.close_();
+                ch20.close();
                 return 1;
             }
         }
         else {
             fprintf(stderr, "串口连接已结束\n");
-            stm32.close_();
+            ch20.close();
             return 1;
         }
     }

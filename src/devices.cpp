@@ -1,4 +1,7 @@
 #include "devices.hpp"
+#include <fcntl.h>   // 提供 open 函数用到的标志位，如 O_RDONLY, O_NOCTTY
+#include <unistd.h>  // POSIX 系统调用头文件，提供 read, close 等函数
+#include <cerrno>    // 用于获取系统调用的错误码（比如下面的 errno 和 EINTR）
 
 
 Device::Serial::Serial(const char port[])
@@ -12,7 +15,7 @@ Device::Serial::Serial(const char port[])
     // 获取当前串口的属性参数到 tty，如果出错就关闭 fd 并退出
     if (tcgetattr(fd, &tty) == -1) {
         std::perror("tcgetattr");
-        close(fd);
+        this->close();
         return;
     }
     
@@ -56,20 +59,20 @@ Device::Serial::Serial(const char port[])
     // tcsetattr：让上面的配置立即生效 (TCSANOW)
     if (tcsetattr(fd, TCSANOW, &tty) == -1) {
         std::perror("tcsetattr");
-        close(fd);
+        this->close();
         return;
     }
 }
 
 
-auto Device::Serial::close_() -> void
+auto Device::Serial::close() -> void
 {
-    close(fd);
+    ::close(fd);
 }
 
 
-auto Device::Serial::read_(std::uint8_t* buf, unsigned int size) -> ssize_t
+auto Device::Serial::read(uint8_t* buf, size_t size) -> ssize_t
 {
-    return read(fd, buf, size);
+    return ::read(fd, buf, size);
 }
 

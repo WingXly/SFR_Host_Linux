@@ -24,13 +24,14 @@ auto DataIO::Parser::instance() -> Parser&
 
 auto DataIO::Parser::feed(uint8_t data) -> void
 {
-    if (m_state == HEAD1) {
+    switch(m_state) {
+    case HEAD1:
         if (data == FRAME_HEAD_1) {
             m_state = HEAD2;
         }
-    }
+        break;
 
-    else if (m_state == HEAD2) {
+    case HEAD2:
         if (data == FRAME_HEAD_2) {
             m_state = LENGTH;
         }
@@ -40,9 +41,9 @@ auto DataIO::Parser::feed(uint8_t data) -> void
         else {
             m_state = HEAD1;
         }
-    }
+        break;
 
-    else if (m_state == LENGTH) {
+    case LENGTH:
         if (data < 3) {
             m_state = HEAD1;
         }
@@ -51,9 +52,9 @@ auto DataIO::Parser::feed(uint8_t data) -> void
             XOR = data;
             m_state = PAYLOAD;
         }
-    }
+        break;
 
-    else if (m_state == PAYLOAD) {
+    case PAYLOAD:
         if (m_expected_len-- > 0) {
             m_payloads.push_back(data);
         }
@@ -70,9 +71,9 @@ auto DataIO::Parser::feed(uint8_t data) -> void
                 m_state = HEAD1;
             }
         }
-    }
+        break;
 
-    else if (m_state == END) {
+    case END:
         if (data == FRAME_END) {
             m_parse_done = true;
         }
@@ -80,12 +81,15 @@ auto DataIO::Parser::feed(uint8_t data) -> void
             m_payloads.clear();
         }
         m_state = HEAD1;
+        break;
     }
 }
 
 
-auto DataIO::Parser::feed_all(uint8_t *data, int size) -> void
+auto DataIO::Parser::feed_all(uint8_t* data, size_t size) -> void
 {
+    if (size <= 0) return;
+
     for (int i = 0; i < size; i++)
     {
         feed(data[i]);
@@ -99,7 +103,7 @@ auto DataIO::Parser::feed_all(uint8_t *data, int size) -> void
 }
 
 
-auto DataIO::Parser::register_callback(frame_handler on_frame_parsed) -> void
+auto DataIO::Parser::register_callback(callback_t on_frame_parsed) -> void
 {
     m_on_frame_parsed = on_frame_parsed;
 }
