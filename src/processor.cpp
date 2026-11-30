@@ -80,7 +80,7 @@ auto DataIO::Parser::feed(uint8_t data) -> void
         else {
             m_payloads.clear();
         }
-        m_state = HEAD1;
+        m_state = (data == FRAME_HEAD_1) ? HEAD2 : HEAD1;
         break;
     }
 }

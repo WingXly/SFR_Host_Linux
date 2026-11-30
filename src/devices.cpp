@@ -3,21 +3,59 @@
 #include <unistd.h>  // POSIX 系统调用头文件，提供 read, close 等函数
 #include <cerrno>    // 用于获取系统调用的错误码（比如下面的 errno 和 EINTR）
 
+using namespace Device;
 
-Device::Serial::Serial(const char* port_)
-: port(port_)
+
+Serial::Serial(const char* port_)
+: port(static_cast<std::string>(port_))
 {
-    fd = ::open(port, O_RDONLY | O_NOCTTY);
+    if (fd == -1) {
+        this->open();
+    }
+}
+
+
+Serial::~Serial() noexcept
+{
+    if (fd != -1) {
+        this->close();
+    }
+}
+
+
+Serial::Serial(Serial&& origin)
+: fd(origin.fd), tty(origin.tty), port(origin.port)
+{
+    origin.fd = -1;
+    
+}
+
+
+void Serial::close()
+{
+    if (fd != -1) {
+        ::close(fd);
+        fd = -1;
+    }
+}
+
+
+auto Serial::open() -> bool
+{
+    if (fd != -1) return true;
+
+    fd = ::open(port.c_str(), O_RDONLY | O_NOCTTY);
     if (fd == -1) {
         std::perror("打开串口失败"); // 如果打开失败，打印系统错误原因
-        return;
+        return false;
     }
 
     // 获取当前串口的属性参数到 tty，如果出错就关闭 fd 并退出
     if (tcgetattr(fd, &tty) == -1) {
         std::perror("tcgetattr");
         this->close();
-        return;
+        fd = -1;
+        return false;
     }
     
     cfmakeraw(&tty); // 【关键】把串口设为 Raw 模式，原样接收二进制，包括帧尾 0x0D
@@ -61,39 +99,21 @@ Device::Serial::Serial(const char* port_)
     if (tcsetattr(fd, TCSANOW, &tty) == -1) {
         std::perror("tcsetattr");
         this->close();
-        return;
+        fd = -1;
+        return false;
     }
-}
 
-
-Device::Serial::Serial(Serial&& origin) noexcept
-: fd(origin.fd), tty(origin.tty), port(origin.port)
-{
-    origin.fd = -1;
-}
-
-
-
-auto Device::Serial::close() -> void
-{
-    ::close(fd);
-}
-
-
-auto Device::Serial::open() -> bool
-{
-    fd = ::open(this->port, O_RDONLY | O_NOCTTY);
     return (fd != -1) ? true : false;
 }
 
 
-auto Device::Serial::read(uint8_t* buf, size_t size) -> ssize_t
+auto Serial::read(uint8_t* buf, size_t size) -> ssize_t
 {
     return ::read(fd, buf, size);
 }
 
 
-auto Device::Serial::alive() -> bool
+auto Serial::alive() -> bool
 {
     return (fd != -1) ? true : false;
 }
