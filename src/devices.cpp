@@ -4,11 +4,12 @@
 #include <cerrno>    // 用于获取系统调用的错误码（比如下面的 errno 和 EINTR）
 
 
-Device::Serial::Serial(const char port[])
+Device::Serial::Serial(const char* port_)
+: port(port_)
 {
-    fd = open(port, O_RDONLY | O_NOCTTY);
+    fd = ::open(port, O_RDONLY | O_NOCTTY);
     if (fd == -1) {
-        std::perror("open serial port"); // 如果打开失败，打印系统错误原因
+        std::perror("打开串口失败"); // 如果打开失败，打印系统错误原因
         return;
     }
 
@@ -65,9 +66,24 @@ Device::Serial::Serial(const char port[])
 }
 
 
+Device::Serial::Serial(Serial&& origin) noexcept
+: fd(origin.fd), tty(origin.tty), port(origin.port)
+{
+    origin.fd = -1;
+}
+
+
+
 auto Device::Serial::close() -> void
 {
     ::close(fd);
+}
+
+
+auto Device::Serial::open() -> bool
+{
+    fd = ::open(this->port, O_RDONLY | O_NOCTTY);
+    return (fd != -1) ? true : false;
 }
 
 
@@ -76,3 +92,8 @@ auto Device::Serial::read(uint8_t* buf, size_t size) -> ssize_t
     return ::read(fd, buf, size);
 }
 
+
+auto Device::Serial::alive() -> bool
+{
+    return (fd != -1) ? true : false;
+}

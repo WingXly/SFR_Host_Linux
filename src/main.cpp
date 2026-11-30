@@ -36,9 +36,12 @@ auto main() -> int
     parser.register_callback(on_frame_parsed);
 
     Device::Serial ch20("/dev/ttyUSB0");
+    if (!ch20.alive()) {
+        return 1;
+    }
 
     static uint8_t buf[256] = {};
-    while (System::keep_running) {
+    while (System::keep_running && ch20.alive()) {
         ssize_t n = ch20.read(buf, sizeof(buf));
         if (n > 0) {
             parser.feed_all(buf, static_cast<int>(n));
@@ -47,7 +50,7 @@ auto main() -> int
             if (errno == EINTR) {
                 continue;
             } else {
-                std::perror("read serial port");
+                std::perror("读取串口失败");
                 ch20.close();
                 return 1;
             }
