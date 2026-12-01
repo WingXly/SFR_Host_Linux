@@ -9,15 +9,20 @@ project(${CMAKE_PROJECT_NAME} LANGUAGES CXX)
 add_executable(${CMAKE_PROJECT_NAME})
 
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
-    src/main.cpp
-    src/processor.cpp
-    src/devices.cpp
+    src/App/main.cpp
+    src/App/processor.cpp
+    src/Frame/devices.cpp
+    src/Frame/socket.cpp
     src/system.cpp
 )
 
-target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
-    src/
+target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
 )
+
+
+find_package(Boost REQUIRED COMPONENTS system)
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Boost::system)
 
 
 target_compile_features(${CMAKE_PROJECT_NAME} PRIVATE cxx_std_20)
