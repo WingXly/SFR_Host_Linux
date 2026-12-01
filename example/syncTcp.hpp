@@ -19,6 +19,7 @@ namespace TCP
     };
 
 
+    /* --------------- 服务端 --------------- */
     class Server
     {
         public:
@@ -36,8 +37,8 @@ namespace TCP
         public:
             bool close();
             bool accept();
-            bool send(const char* data, const std::size_t size);
-            auto read(char* buffer, std::size_t capacity) -> IOData_t;
+            bool send(const std::vector<char>& data);
+            auto read(std::string& buffer, std::size_t capacity) -> IOData_t;
 
         /* 成员变量 */
         private:
@@ -47,6 +48,7 @@ namespace TCP
     };
 
 
+    /* --------------- 客户端 --------------- */
     class Client
     {
         public:
@@ -65,7 +67,7 @@ namespace TCP
             bool connect();
             bool close();
             bool send(const std::vector<char>& data);
-            auto read(char* buffer, std::size_t capacity) -> IOData_t;
+            auto read(std::string& buffer, std::size_t capacity) -> IOData_t;
         
         /* 成员变量 */
         private:
