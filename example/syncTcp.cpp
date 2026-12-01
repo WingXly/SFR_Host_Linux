@@ -4,6 +4,11 @@
 /* ---------- 基类 ----------*/
 
 
+TCP::Base::Base():
+    socket_(io_)
+{ }
+
+
 bool TCP::Base::close()
 {
     if (socket_.is_open()) {
@@ -20,22 +25,21 @@ bool TCP::Base::close()
 }
 
 
-bool TCP::Base::send(const std::vector<char>& data)
+auto TCP::Base::send(const std::vector<char>& data) -> IOData_t
 {
-    boost::system::error_code ec;
-    asio::write(socket_, asio::buffer(data), ec);
-    if (ec) {
-        std::cerr << "发送失败：" << ec.message() << std::endl;
-        return false;
+    IOData_t R = {};
+    R.size = asio::write(socket_, asio::buffer(data), R.ec);
+    if (R.ec) {
+        std::cerr << "发送失败：" << R.ec.message() << std::endl;
     }
-    return true;
+    return R;
 }
 
 
-auto TCP::Base::read(std::string& buffer, std::size_t capacity) -> IOData_t
+auto TCP::Base::recv(std::string& buffer) -> IOData_t
 {
     IOData_t R = {};
-    R.size = socket_.read_some(asio::buffer(buffer, capacity), R.ec);
+    R.size = socket_.read_some(asio::buffer(buffer, buffer.size()), R.ec);
     return R;
 }
 
@@ -56,6 +60,7 @@ bool TCP::Server::open()
     this->close(); // 如果之前的 socket_ 还没关，先关掉它
     boost::system::error_code ec;
     acceptor_.accept(socket_, ec);
+    
     if (ec) {
         std::cerr << "监听错误: " << ec.message() << std::endl;
         return false;
@@ -75,7 +80,7 @@ TCP::Client::Client(const char* address, std::uint16_t port):
 
 bool TCP::Client::open()
 {
-    if (socket_.is_open()) return true;
+    this->close(); // 如果之前的 socket_ 还没关，先关掉它
     boost::system::error_code ec;
     socket_.connect(
         tcp::endpoint(asio::ip::make_address(this->address_), this->port_),

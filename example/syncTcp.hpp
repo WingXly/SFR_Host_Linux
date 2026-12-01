@@ -24,7 +24,7 @@ namespace TCP
     {
         public:
             virtual ~Base() = default;
-            Base(): socket_(io_) { }
+            Base();
 
         /* 禁止拷贝和移动 */
         public:
@@ -35,10 +35,10 @@ namespace TCP
         
         /* 库函数封装 */
         public:
-            bool close();
-            virtual bool open();
-            bool send(const std::vector<char>& data);
-            auto read(std::string& buffer, std::size_t capacity) -> IOData_t;
+            bool close();                                           // 关闭连接。仅当socket最终处于关闭状态时返回true，否则返回false。
+            virtual bool open() = 0;                                // 关闭旧连接并重新连接。重新连接成功则返回true，否则返回false。
+            auto send(const std::vector<char>& data) -> IOData_t;   // （阻塞式）发送一段消息。返回值的size表示已发送的字节数。
+            auto recv(std::string& buffer) -> IOData_t;             // （阻塞式）尽可能多的接收一段消息，但是不会超过参数所能承载的上限。
     
         /* 成员变量 */
         protected:
@@ -55,7 +55,7 @@ namespace TCP
             Server(const char* address, std::uint16_t port);
 
         public:
-            bool open();
+            bool open() override;
 
         private:
             tcp::acceptor acceptor_;
@@ -70,7 +70,7 @@ namespace TCP
             Client(const char* address_, std::uint16_t port_);
 
         public:
-            bool open();
+            bool open() override;
         
         private:
             const std::string address_;
