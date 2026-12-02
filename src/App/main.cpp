@@ -1,5 +1,5 @@
 #include "processor.hpp"
-#include "Frame/socket.hpp"
+#include "Frame/syncTcp.hpp"
 #include "system.hpp"
 
 #include <iostream>
@@ -36,29 +36,28 @@ auto main() -> int
     parser.register_callback(on_frame_parsed);
 
     TCP::Server sock("127.0.0.1", 8080);
-    if (!sock.open()) {
-        std::cerr << "TCP建链失败" << std::endl;
-        return 1;
-    }
+    std::cout << "等待TCP连接..." << std::endl;
+    TCP::Conn C = sock.listen();
+    std::cout << "TCP建链成功..." << std::endl;
 
-    static std::string buf = "";
-    buf.resize(1024);
+    static std::string buf(1024, '\0');
     while (System::keep_running)
     {
-        TCP::IOData_t R = sock.recv(buf);
+        TCP::IOData_t R = C.recv(buf);
 
         if (R.ec) {
             std::cerr << "接收数据异常:" << R.ec.message() << std::endl;
+            C.close();
             return 1;
         }
 
         if (R.size > 0) {
             parser.feed_all(
                 reinterpret_cast<uint8_t*>(buf.data()),
-                R.size
-            );
+                R.size);
         }
     }
 
+    C.close();
     printf("手动退出\n");
 }

@@ -9,6 +9,7 @@
 
 namespace TCP
 {
+    /* --------------- 声  明 --------------- */
     namespace asio = boost::asio;
     using tcp = asio::ip::tcp;
 
@@ -19,58 +20,87 @@ namespace TCP
     };
 
 
+    class Base;
+    class Server;
+    class Conn;
+    class Client;
+
+
     /* --------------- 基  类 --------------- */
+
+
     class Base
     {
         public:
             virtual ~Base() = default;
             Base();
-
-        /* 禁止拷贝和移动 */
-        public:
-            Base(const Base&) = delete;
-            Base& operator=(const Base&) = delete;
-            Base(Base&&) = delete;
-            Base& operator=(Base&&) = delete;
-        
+            explicit Base(tcp::socket socket_origin);
+            
         /* 库函数封装 */
         public:
             bool close();                                           // 关闭连接。仅当socket最终处于关闭状态时返回true，否则返回false。
-            virtual bool open() = 0;                                // 关闭旧连接并重新连接。重新连接成功则返回true，否则返回false。
             auto send(const std::vector<char>& data) -> IOData_t;   // （阻塞式）发送一段消息。返回值的size表示已发送的字节数。
             auto recv(std::string& buffer) -> IOData_t;             // （阻塞式）尽可能多的接收一段消息，但是不会超过参数所能承载的上限。
     
         /* 成员变量 */
         protected:
-            asio::io_context  io_;
-            tcp::socket       socket_;
+            asio::io_context    io_;
+            tcp::socket         socket_;
     };
 
 
     /* --------------- 服务端 --------------- */
-    class Server : public Base
+
+
+    class Server
     {
         public:
             ~Server() = default;
             Server(const char* address, std::uint16_t port);
 
         public:
-            bool open() override;
+            auto listen() -> TCP::Conn;
 
         private:
-            tcp::acceptor acceptor_;
+            asio::io_context    io_;
+            tcp::acceptor       acceptor_;
+            
+        public:
+            tcp::socket         socket_;
+    };
+
+
+    class Conn : public Base
+    {
+        public:
+            Conn(const Conn&)               = delete;
+            Conn& operator=(const Conn&)    = delete;
+            Conn(Conn&&)                    = default;
+            Conn& operator=(Conn&&)         = default;
+
+        public:
+            ~Conn() = default;
+            explicit Conn(tcp::socket socket_origin);
     };
 
 
     /* --------------- 客户端 --------------- */
+
+
     class Client : public Base
     {
+        public:
+            Client(const Client&)               = delete;
+            Client& operator=(const Client&)    = delete;
+            Client(Client&&)                    = delete;
+            Client& operator=(Client&&)         = delete;
+
         public:
             ~Client() = default;
             Client(const char* address_, std::uint16_t port_);
 
         public:
-            bool open() override;
+            bool open(); // 关闭旧连接并重新连接。重新连接成功则返回true，否则返回false。
         
         private:
             const std::string address_;

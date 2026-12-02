@@ -1,4 +1,4 @@
-#include "socket.hpp"
+#include "syncTcp.hpp"
 
 
 /* ---------- 基类 ----------*/
@@ -7,6 +7,12 @@
 TCP::Base::Base():
     socket_(io_)
 { }
+
+
+TCP::Base::Base(tcp::socket socket_origin):
+    socket_(std::move(socket_origin))
+{ }
+
 
 
 bool TCP::Base::close()
@@ -48,6 +54,7 @@ auto TCP::Base::recv(std::string& buffer) -> IOData_t
 
 
 TCP::Server::Server(const char *address, std::uint16_t port):
+    socket_(io_),
     acceptor_(io_, tcp::endpoint{asio::ip::make_address(address ? address : ""), port})
 {
     boost::system::error_code ec;
@@ -55,17 +62,14 @@ TCP::Server::Server(const char *address, std::uint16_t port):
 }
 
 
-bool TCP::Server::open()
+TCP::Conn::Conn(tcp::socket socket_origin):
+    Base(std::move(socket_origin))
+{ }
+
+
+auto TCP::Server::listen() -> TCP::Conn
 {
-    this->close(); // 如果之前的 socket_ 还没关，先关掉它
-    boost::system::error_code ec;
-    acceptor_.accept(socket_, ec);
-    
-    if (ec) {
-        std::cerr << "监听错误: " << ec.message() << std::endl;
-        return false;
-    }
-    return true;
+    return TCP::Conn(acceptor_.accept());
 }
 
 
