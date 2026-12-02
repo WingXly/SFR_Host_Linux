@@ -2,7 +2,7 @@
 
 #define FRAME_HEAD_1 0xAA
 #define FRAME_HEAD_2 0x55
-#define FRAME_END 0x0D
+#define FRAME_END    0x0D
 
 
 
@@ -10,16 +10,7 @@
 DataIO::Parser::Parser() :
     m_state(HEAD1),
     m_parse_done(false)
-{
-
-}
-
-
-auto DataIO::Parser::instance() -> Parser&
-{
-    static Parser inst;
-    return inst;
-}
+{ }
 
 
 auto DataIO::Parser::feed(uint8_t data) -> void

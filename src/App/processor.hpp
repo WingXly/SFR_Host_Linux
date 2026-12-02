@@ -20,7 +20,25 @@ namespace DataIO
         private: 
             using deque = std::deque<uint8_t>;
             using callback_t = std::function<void(deque&)>;
+            
+        public: 
+            ~Parser() = default;
+            Parser();
 
+        // 禁止拷贝，允许移动
+        public:
+            Parser(const Parser&)            = delete;
+            Parser& operator=(const Parser&) = delete;
+            Parser(Parser&&)                 = default;
+            Parser& operator=(Parser&&)      = default;
+
+        private:
+            void feed(uint8_t data);
+
+        public:
+            void feed_all(uint8_t* data, size_t size);
+            void register_callback(callback_t on_frame_parsed);
+        
         private:
             parser_state_t   m_state;
             uint8_t          m_expected_len;
@@ -28,17 +46,6 @@ namespace DataIO
             deque            m_payloads;
             bool             m_parse_done;
             callback_t       m_on_frame_parsed;
-
-        private: Parser();
-
-        // 单例模式
-        Parser(const Parser&)            = delete;
-        Parser& operator=(const Parser&) = delete;
-
-        public:  static auto instance() -> Parser&;
-        private: void feed(uint8_t data);
-        public:  void feed_all(uint8_t* data, size_t size);
-        public:  void register_callback(callback_t on_frame_parsed);
     };
 
 
