@@ -1,1 +1,94 @@
 #include "socket.hpp"
+
+
+/* ---------- 基类 ----------*/
+
+
+TCP::Base::Base():
+    socket_(io_)
+{ }
+
+
+bool TCP::Base::close()
+{
+    if (socket_.is_open()) {
+        boost::system::error_code ec;
+        socket_.shutdown(tcp::socket::shutdown_both, ec);
+        socket_.close(ec);
+        if (ec) {
+            std::cerr << "socket关闭失败: " << ec.message() << std::endl;
+            return false;
+        }
+    }
+
+    return true;
+}
+
+
+auto TCP::Base::send(const std::vector<char>& data) -> IOData_t
+{
+    IOData_t R = {};
+    R.size = asio::write(socket_, asio::buffer(data), R.ec);
+    if (R.ec) {
+        std::cerr << "发送失败：" << R.ec.message() << std::endl;
+    }
+    return R;
+}
+
+
+auto TCP::Base::recv(std::string& buffer) -> IOData_t
+{
+    IOData_t R = {};
+    R.size = socket_.read_some(asio::buffer(buffer, buffer.size()), R.ec);
+    return R;
+}
+
+
+/* ---------- 服务端 ----------*/
+
+
+TCP::Server::Server(const char *address, std::uint16_t port):
+    acceptor_(io_, tcp::endpoint{asio::ip::make_address(address ? address : ""), port})
+{
+    boost::system::error_code ec;
+    acceptor_.set_option(tcp::acceptor::reuse_address(true), ec); // 开启端口复用，防止重启时报错
+}
+
+
+bool TCP::Server::open()
+{
+    this->close(); // 如果之前的 socket_ 还没关，先关掉它
+    boost::system::error_code ec;
+    acceptor_.accept(socket_, ec);
+    
+    if (ec) {
+        std::cerr << "监听错误: " << ec.message() << std::endl;
+        return false;
+    }
+    return true;
+}
+
+
+/* ---------- 客户端 ----------*/
+
+
+TCP::Client::Client(const char* address, std::uint16_t port):
+    address_(address ? address : ""),
+    port_(port)
+{ }
+
+
+bool TCP::Client::open()
+{
+    this->close(); // 如果之前的 socket_ 还没关，先关掉它
+    boost::system::error_code ec;
+    socket_.connect(
+        tcp::endpoint(asio::ip::make_address(this->address_), this->port_),
+        ec
+    );
+    if (ec) {
+        std::cerr << "socket连接失败: " << ec.message() << std::endl;
+        return false;
+    }
+    return true;
+}

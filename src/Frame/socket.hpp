@@ -1,21 +1,79 @@
 #pragma once
 #include <boost/asio.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <iostream>
+#include <vector>
+#include <string>
 
-using namespace boost::asio;
-using ip::tcp;
 
-
-namespace Socket
+namespace TCP
 {
-    class TcpServer
+    namespace asio = boost::asio;
+    using tcp = asio::ip::tcp;
+
+
+    struct IOData_t {
+        std::size_t size = 0;
+        boost::system::error_code ec = {};
+    };
+
+
+    /* --------------- 基  类 --------------- */
+    class Base
     {
         public:
-            TcpServer();
-            ~TcpServer() = default;
+            virtual ~Base() = default;
+            Base();
+
+        /* 禁止拷贝和移动 */
+        public:
+            Base(const Base&) = delete;
+            Base& operator=(const Base&) = delete;
+            Base(Base&&) = delete;
+            Base& operator=(Base&&) = delete;
+        
+        /* 库函数封装 */
+        public:
+            bool close();                                           // 关闭连接。仅当socket最终处于关闭状态时返回true，否则返回false。
+            virtual bool open() = 0;                                // 关闭旧连接并重新连接。重新连接成功则返回true，否则返回false。
+            auto send(const std::vector<char>& data) -> IOData_t;   // （阻塞式）发送一段消息。返回值的size表示已发送的字节数。
+            auto recv(std::string& buffer) -> IOData_t;             // （阻塞式）尽可能多的接收一段消息，但是不会超过参数所能承载的上限。
+    
+        /* 成员变量 */
+        protected:
+            asio::io_context  io_;
+            tcp::socket       socket_;
+    };
+
+
+    /* --------------- 服务端 --------------- */
+    class Server : public Base
+    {
+        public:
+            ~Server() = default;
+            Server(const char* address, std::uint16_t port);
+
+        public:
+            bool open() override;
+
+        private:
+            tcp::acceptor acceptor_;
+    };
+
+
+    /* --------------- 客户端 --------------- */
+    class Client : public Base
+    {
+        public:
+            ~Client() = default;
+            Client(const char* address_, std::uint16_t port_);
+
+        public:
+            bool open() override;
         
         private:
-            io_context ioc;
-            tcp::acceptor acceptor;
+            const std::string address_;
+            std::uint16_t     port_;
     };
 }

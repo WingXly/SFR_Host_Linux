@@ -1,5 +1,5 @@
 #include "processor.hpp"
-#include "Frame/devices.hpp"
+#include "Frame/socket.hpp"
 #include "system.hpp"
 
 #include <iostream>
@@ -35,30 +35,28 @@ auto main() -> int
     auto& parser = DataIO::Parser::instance();
     parser.register_callback(on_frame_parsed);
 
-    Device::Serial ch20("/dev/ttyUSB0");
-    if (!ch20.alive()) {
+    TCP::Server sock("127.0.0.1", 8080);
+    if (!sock.open()) {
+        std::cerr << "TCP建链失败" << std::endl;
         return 1;
     }
 
-    static uint8_t buf[256] = {};
-    while (System::keep_running && ch20.alive()) {
-        ssize_t n = ch20.read(buf, sizeof(buf));
-        if (n > 0) {
-            parser.feed_all(buf, static_cast<int>(n));
-        }
-        else if (n == -1) {
-            if (errno == EINTR) {
-                continue;
-            } else {
-                std::perror("读取串口失败");
-                ch20.close();
-                return 1;
-            }
-        }
-        else {
-            fprintf(stderr, "串口连接已结束\n");
-            ch20.close();
+    static std::string buf = "";
+    buf.resize(1024);
+    while (System::keep_running)
+    {
+        TCP::IOData_t R = sock.recv(buf);
+
+        if (R.ec) {
+            std::cerr << "接收数据异常:" << R.ec.message() << std::endl;
             return 1;
+        }
+
+        if (R.size > 0) {
+            parser.feed_all(
+                reinterpret_cast<uint8_t*>(buf.data()),
+                R.size
+            );
         }
     }
 
