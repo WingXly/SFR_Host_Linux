@@ -40,7 +40,8 @@ namespace TCP
         public:
             bool close();                                           // 关闭连接。仅当socket最终处于关闭状态时返回true，否则返回false。
             auto send(const std::vector<char>& data) -> IOData_t;   // （阻塞式）发送一段消息。返回值的size表示已发送的字节数。
-            auto recv(std::string& buffer) -> IOData_t;             // （阻塞式）尽可能多的接收一段消息，但是不会超过参数所能承载的上限。
+            auto send(const char* data, const size_t size) -> IOData_t;
+            auto recv(std::vector<char>& buffer) -> IOData_t;             // （阻塞式）尽可能多的接收一段消息，但是不会超过参数所能承载的上限。
     
         /* 成员变量 */
         protected:
@@ -64,8 +65,6 @@ namespace TCP
         private:
             asio::io_context    io_;
             tcp::acceptor       acceptor_;
-            
-        public:
             tcp::socket         socket_;
     };
 

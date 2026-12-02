@@ -26,7 +26,6 @@ bool TCP::Base::close()
             return false;
         }
     }
-
     return true;
 }
 
@@ -42,7 +41,18 @@ auto TCP::Base::send(const std::vector<char>& data) -> IOData_t
 }
 
 
-auto TCP::Base::recv(std::string& buffer) -> IOData_t
+auto TCP::Base::send(const char* data, const size_t size) -> IOData_t
+{
+    IOData_t R = {};
+    R.size = asio::write(socket_, asio::buffer(data, size), R.ec);
+    if (R.ec) {
+        std::cerr << "发送失败：" << R.ec.message() << std::endl;
+    }
+    return R;
+}
+
+
+auto TCP::Base::recv(std::vector<char>& buffer) -> IOData_t
 {
     IOData_t R = {};
     R.size = socket_.read_some(asio::buffer(buffer, buffer.size()), R.ec);
