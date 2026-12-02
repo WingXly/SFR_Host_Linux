@@ -74,8 +74,8 @@ namespace TCP
         public:
             Conn(const Conn&)               = delete;
             Conn& operator=(const Conn&)    = delete;
-            Conn(Conn&&)                    = default;
-            Conn& operator=(Conn&&)         = default;
+            Conn(Conn&&); // Conn持有基类scket，需要重写移动逻辑
+            Conn& operator=(Conn&&)         = delete;
 
         public:
             ~Conn() = default;

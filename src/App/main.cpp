@@ -33,7 +33,7 @@ void _conn_handler(TCP::Conn& conn)
     DataIO::Parser parser;
     parser.register_callback(on_frame_parsed);
 
-    static std::vector<char> buf(1024, '\0');
+    std::vector<char> buf(1024, '\0');
 
     while (1)
     {
@@ -69,9 +69,8 @@ auto main() -> int
     System::set_sigint_handler();
 
     try {
+        TCP::Server server("127.0.0.1", 8080);
         while(1) {
-            TCP::Server server("127.0.0.1", 8080);
-
             std::cout << "等待TCP连接..." << std::endl;
             TCP::Conn conn = server.listen();
             std::cout << "TCP建链成功" << std::endl;

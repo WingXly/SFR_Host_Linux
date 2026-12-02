@@ -74,15 +74,20 @@ TCP::Server::Server(const char *address, std::uint16_t port):
 }
 
 
-TCP::Conn::Conn(tcp::socket socket_origin):
-    Base(std::move(socket_origin))
-{ }
-
-
 auto TCP::Server::listen() -> TCP::Conn
 {
     return TCP::Conn(acceptor_.accept());
 }
+
+
+TCP::Conn::Conn(TCP::Conn&& origin):
+    Base(std::move(origin.socket_))
+{ }
+
+
+TCP::Conn::Conn(tcp::socket socket_origin):
+    Base(std::move(socket_origin))
+{ }
 
 
 /* ---------- 客户端 ----------*/
