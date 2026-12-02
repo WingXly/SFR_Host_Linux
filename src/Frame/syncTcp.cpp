@@ -35,7 +35,8 @@ auto TCP::Base::send(const std::vector<char>& data) -> IOData_t
     IOData_t R = {};
     R.size = asio::write(socket_, asio::buffer(data), R.ec);
     if (R.ec) {
-        std::cerr << "发送失败：" << R.ec.message() << std::endl;
+        std::cerr << "发送时中断：" << R.ec.message() << std::endl;
+        std::cerr << "本次发送字节 " << R.size << " 个" << std::endl;
     }
     return R;
 }
@@ -46,7 +47,8 @@ auto TCP::Base::send(const char* data, const size_t size) -> IOData_t
     IOData_t R = {};
     R.size = asio::write(socket_, asio::buffer(data, size), R.ec);
     if (R.ec) {
-        std::cerr << "发送失败：" << R.ec.message() << std::endl;
+        std::cerr << "发送时中断：" << R.ec.message() << std::endl;
+        std::cerr << "本次发送字节 " << R.size << " 个" << std::endl;
     }
     return R;
 }

@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <deque>
 
-
+static int count = 1;
 
 auto on_frame_parsed(std::deque<uint8_t>& payload) -> void
 {
@@ -21,6 +21,7 @@ auto on_frame_parsed(std::deque<uint8_t>& payload) -> void
         auto angle = DataIO::bigEndian_data_parser(pl[0], pl[1]);
         auto dist = DataIO::bigEndian_data_parser(pl[2], pl[3]);
 
+        std::cout << "第 " << count++ << " 帧" << std::endl;
         std::cout << "angle: " << angle << "\n" << "dist: " << dist << std::endl;
     }
 }
@@ -41,6 +42,7 @@ auto main() -> int
 
         std::cout << "等待TCP连接..." << std::endl;
         TCP::Conn conn = server.listen();
+        std::cout << "TCP建链成功" << std::endl;
 
         static std::vector<char> buf(1024, '\0');
         while (1)
@@ -62,15 +64,9 @@ auto main() -> int
                 );
 
                 // 回显
-                const char* ACK = "received";
-                R = conn.send(ACK, sizeof(ACK));
+                const char ACK[] = "received";
+                R = conn.send(ACK, sizeof(ACK)-1);
                 if (!System::keep_running && R.ec == boost::asio::error::interrupted) break;
-                else if (R.ec) {
-                    std::cerr << "发送数据时中断:" << R.ec.message() << std::endl;
-                    std::cout << "未发送的字节数: " << sizeof(ACK) - R.size << std::endl;
-                    conn.close();
-                    return 1;
-                }
             }
         }
         std::cout << "连接结束" << std::endl;
