@@ -7,7 +7,7 @@
 
 
 
-DataIO::Parser::Parser() :
+DataIO::Parser::Parser():
     m_state(HEAD1),
     m_parse_done(false)
 { }

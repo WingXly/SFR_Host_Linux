@@ -80,6 +80,11 @@ auto TCP::Server::listen() -> TCP::Conn
 }
 
 
+/*
+ * TCP::Conn 类的移动构造函数
+ * 由于 Conn 的 socket_ 继承于 Base，所以在初始化 Conn 时要先初始化 Base
+ * 在此我提供了Base的2个构造函数重载，其中一个是直接把原有的 socket_ 移动给新的 Base
+ */
 TCP::Conn::Conn(TCP::Conn&& origin):
     Base(std::move(origin.socket_))
 { }

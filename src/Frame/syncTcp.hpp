@@ -34,14 +34,14 @@ namespace TCP
         public:
             virtual ~Base() = default;
             Base();
-            explicit Base(tcp::socket socket_origin);
+            explicit Base(tcp::socket socket_origin); // 工程实际中通常给单变量构造函数加上 explicit，防止在意想不到的地方发送主动构造
             
         /* 库函数封装 */
         public:
-            bool close();                                           // 关闭连接。仅当socket最终处于关闭状态时返回true，否则返回false。
+            bool close();                                           // 关闭连接。当socket最终处于关闭状态时返回true，否则返回false。
             auto send(const std::vector<char>& data) -> IOData_t;   // （阻塞式）发送一段消息。返回值的size表示已发送的字节数。
             auto send(const char* data, const size_t size) -> IOData_t;
-            auto recv(std::vector<char>& buffer) -> IOData_t;             // （阻塞式）尽可能多的接收一段消息，但是不会超过参数所能承载的上限。
+            auto recv(std::vector<char>& buffer) -> IOData_t;       // （阻塞式）尽可能多的接收一段消息，但是不会超过参数所能承载的上限。
     
         /* 成员变量 */
         protected:
@@ -74,11 +74,11 @@ namespace TCP
         public:
             Conn(const Conn&)               = delete;
             Conn& operator=(const Conn&)    = delete;
-            Conn(Conn&&); // Conn持有基类scket，需要重写移动逻辑
+            explicit Conn(Conn&& origin); // Conn持有socket_，需要重写移动逻辑
             Conn& operator=(Conn&&)         = delete;
 
         public:
-            ~Conn() = default;
+            ~Conn() override = default;
             explicit Conn(tcp::socket socket_origin);
     };
 
@@ -95,7 +95,7 @@ namespace TCP
             Client& operator=(Client&&)         = delete;
 
         public:
-            ~Client() = default;
+            ~Client() override = default;
             Client(const char* address_, std::uint16_t port_);
 
         public:
