@@ -10,6 +10,8 @@
 namespace TCP
 {
     /* --------------- 声  明 --------------- */
+
+
     namespace asio = boost::asio;
     using tcp = asio::ip::tcp;
 
@@ -62,6 +64,12 @@ namespace TCP
             Server(const char* address, std::uint16_t port);
 
         public:
+            Server(const Server&)               = delete;
+            Server& operator=(const Server&)    = delete;
+            Server(Server&&)                    = delete;
+            Server& operator=(Server&&)         = delete;
+
+        public:
             auto listen() -> TCP::Conn;
 
         private:
@@ -86,7 +94,7 @@ namespace TCP
             explicit Conn(tcp::socket socket_origin);
         
         public:
-            Operation op_;
+            Operation op;
     };
 
 
@@ -115,6 +123,6 @@ namespace TCP
             const std::string   address_;
             std::uint16_t       port_;
         public:
-            Operation           op_;
+            Operation           op;
     };
 }

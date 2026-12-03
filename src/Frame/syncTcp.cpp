@@ -85,13 +85,13 @@ auto TCP::Server::listen() -> TCP::Conn
  * 在此我提供了Base的2个构造函数重载，其中一个是直接把原有的 socket_ 移动给新的 Base
  */
 TCP::Conn::Conn(TCP::Conn&& origin):
-    op_(std::move(origin.op_.socket_))
+    op(std::move(origin.op.socket_))
 { }
 
 
 // 直接构造函数
 TCP::Conn::Conn(tcp::socket socket_origin):
-    op_(std::move(socket_origin))
+    op(std::move(socket_origin))
 { }
 
 
@@ -99,7 +99,7 @@ TCP::Conn::Conn(tcp::socket socket_origin):
 
 
 TCP::Client::Client(const char* address, std::uint16_t port):
-    op_(io_),
+    op(io_),
     address_(address ? address : ""),
     port_(port)
 { }
@@ -107,9 +107,9 @@ TCP::Client::Client(const char* address, std::uint16_t port):
 
 bool TCP::Client::open()
 {
-    op_.close(); // 如果之前的 socket_ 还没关，先关掉它
+    op.close(); // 如果之前的 socket_ 还没关，先关掉它
     boost::system::error_code ec;
-    op_.socket_.connect(
+    op.socket_.connect(
         tcp::endpoint(asio::ip::make_address(this->address_), this->port_),
         ec
     );
