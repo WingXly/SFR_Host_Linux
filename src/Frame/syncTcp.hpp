@@ -20,7 +20,7 @@ namespace TCP
     };
 
 
-    class Base;
+    class SocketOperation;
     class Server;
     class Conn;
     class Client;
@@ -29,12 +29,15 @@ namespace TCP
     /* --------------- 基  类 --------------- */
 
 
-    class Base
+    class Operation
     {
+        friend class Client;
+        friend class Conn;
+
         public:
-            virtual ~Base() = default;
-            Base();
-            explicit Base(tcp::socket socket_origin); // 工程实际中通常给单变量构造函数加上 explicit，防止在意想不到的地方发送主动构造
+            virtual ~Operation() = default;
+            explicit Operation(tcp::socket socket_origin); // 工程实际中通常给单变量构造函数加上 explicit，防止在意想不到的地方发生主动构造
+            explicit Operation(asio::io_context& io_origin);
             
         /* 库函数封装 */
         public:
@@ -44,9 +47,8 @@ namespace TCP
             auto recv(std::vector<char>& buffer) -> IOData_t;       // （阻塞式）尽可能多的接收一段消息，但是不会超过参数所能承载的上限。
     
         /* 成员变量 */
-        protected:
-            asio::io_context    io_;
-            tcp::socket         socket_;
+        private:
+            tcp::socket socket_;
     };
 
 
@@ -69,8 +71,10 @@ namespace TCP
     };
 
 
-    class Conn : public Base
+    class Conn
     {
+        friend class Operation;
+
         public:
             Conn(const Conn&)               = delete;
             Conn& operator=(const Conn&)    = delete;
@@ -78,16 +82,21 @@ namespace TCP
             Conn& operator=(Conn&&)         = delete;
 
         public:
-            ~Conn() override = default;
+            ~Conn() = default;
             explicit Conn(tcp::socket socket_origin);
+        
+        public:
+            Operation op_;
     };
 
 
     /* --------------- 客户端 --------------- */
 
 
-    class Client : public Base
+    class Client
     {
+        friend class Operation;
+
         public:
             Client(const Client&)               = delete;
             Client& operator=(const Client&)    = delete;
@@ -95,14 +104,17 @@ namespace TCP
             Client& operator=(Client&&)         = delete;
 
         public:
-            ~Client() override = default;
+            ~Client() = default;
             Client(const char* address_, std::uint16_t port_);
 
         public:
             bool open(); // 关闭旧连接并重新连接。重新连接成功则返回true，否则返回false。
         
         private:
-            const std::string address_;
-            std::uint16_t     port_;
+            asio::io_context    io_;
+            const std::string   address_;
+            std::uint16_t       port_;
+        public:
+            Operation           op_;
     };
 }

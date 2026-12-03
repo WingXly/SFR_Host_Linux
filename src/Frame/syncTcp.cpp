@@ -4,18 +4,17 @@
 /* ---------- 基类 ----------*/
 
 
-TCP::Base::Base():
-    socket_(io_)
-{ }
-
-
-TCP::Base::Base(tcp::socket socket_origin):
+TCP::Operation::Operation(tcp::socket socket_origin):
     socket_(std::move(socket_origin))
 { }
 
 
+TCP::Operation::Operation(asio::io_context& io_origin):
+    socket_(io_origin)
+{ }
 
-bool TCP::Base::close()
+
+bool TCP::Operation::close()
 {
     if (socket_.is_open()) {
         boost::system::error_code ec;
@@ -30,7 +29,7 @@ bool TCP::Base::close()
 }
 
 
-auto TCP::Base::send(const std::vector<char>& data) -> IOData_t
+auto TCP::Operation::send(const std::vector<char>& data) -> IOData_t
 {
     IOData_t R = {};
     R.size = asio::write(socket_, asio::buffer(data), R.ec);
@@ -42,7 +41,7 @@ auto TCP::Base::send(const std::vector<char>& data) -> IOData_t
 }
 
 
-auto TCP::Base::send(const char* data, const size_t size) -> IOData_t
+auto TCP::Operation::send(const char* data, const size_t size) -> IOData_t
 {
     IOData_t R = {};
     R.size = asio::write(socket_, asio::buffer(data, size), R.ec);
@@ -54,7 +53,7 @@ auto TCP::Base::send(const char* data, const size_t size) -> IOData_t
 }
 
 
-auto TCP::Base::recv(std::vector<char>& buffer) -> IOData_t
+auto TCP::Operation::recv(std::vector<char>& buffer) -> IOData_t
 {
     IOData_t R = {};
     R.size = socket_.read_some(asio::buffer(buffer, buffer.size()), R.ec);
@@ -86,12 +85,13 @@ auto TCP::Server::listen() -> TCP::Conn
  * 在此我提供了Base的2个构造函数重载，其中一个是直接把原有的 socket_ 移动给新的 Base
  */
 TCP::Conn::Conn(TCP::Conn&& origin):
-    Base(std::move(origin.socket_))
+    op_(std::move(origin.op_.socket_))
 { }
 
 
+// 直接构造函数
 TCP::Conn::Conn(tcp::socket socket_origin):
-    Base(std::move(socket_origin))
+    op_(std::move(socket_origin))
 { }
 
 
@@ -99,6 +99,7 @@ TCP::Conn::Conn(tcp::socket socket_origin):
 
 
 TCP::Client::Client(const char* address, std::uint16_t port):
+    op_(io_),
     address_(address ? address : ""),
     port_(port)
 { }
@@ -106,9 +107,9 @@ TCP::Client::Client(const char* address, std::uint16_t port):
 
 bool TCP::Client::open()
 {
-    this->close(); // 如果之前的 socket_ 还没关，先关掉它
+    op_.close(); // 如果之前的 socket_ 还没关，先关掉它
     boost::system::error_code ec;
-    socket_.connect(
+    op_.socket_.connect(
         tcp::endpoint(asio::ip::make_address(this->address_), this->port_),
         ec
     );

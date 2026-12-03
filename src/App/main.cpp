@@ -39,11 +39,11 @@ void _conn_handler(TCP::Conn&& conn)
     while (1)
     {
         // 接收
-        TCP::IOData_t R = conn.recv(buf);
+        TCP::IOData_t R = conn.op_.recv(buf);
         if (!System::keep_running && R.ec == boost::asio::error::interrupted) break; // 按下Ctrl+C视为正常退出
         else if (R.ec) {
             std::cerr << "接收数据时中断:" << R.ec.message() << std::endl;
-            conn.close();
+            conn.op_.close();
             return;
         }
 
@@ -56,7 +56,7 @@ void _conn_handler(TCP::Conn&& conn)
 
             // 回显
             const char ACK[] = "received";
-            R = conn.send(ACK, sizeof(ACK)-1);
+            R = conn.op_.send(ACK, sizeof(ACK)-1);
             if (!System::keep_running && R.ec == boost::asio::error::interrupted) break;
         }
     }
@@ -69,10 +69,11 @@ void _conn_handler(TCP::Conn&& conn)
 auto main() -> int
 {
     System::set_sigint_handler();
-    std::vector<std::jthread> connections;
 
     try {
         TCP::Server server("127.0.0.1", 8080);
+        std::vector<std::jthread> connections;
+
         while(1) {
             std::cout << "等待TCP连接..." << std::endl;
             TCP::Conn conn = server.listen();
