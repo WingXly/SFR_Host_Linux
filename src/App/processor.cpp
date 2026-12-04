@@ -1,4 +1,5 @@
 #include "processor.hpp"
+#include <sys/types.h>
 
 #define FRAME_HEAD_1 0xAA
 #define FRAME_HEAD_2 0x55
@@ -7,9 +8,8 @@
 
 
 
-DataIO::Parser::Parser():
-    m_state(HEAD1),
-    m_parse_done(false)
+DataIO::Parser::Parser(callback_t callback):
+    m_on_frame_parsed{callback}
 { }
 
 
@@ -26,10 +26,7 @@ auto DataIO::Parser::feed(uint8_t data) -> void
         if (data == FRAME_HEAD_2) {
             m_state = LENGTH;
         }
-        else if (data == FRAME_HEAD_1) {
-            // 无需任何处理
-        }
-        else {
+        else if (data != FRAME_HEAD_1) {
             m_state = HEAD1;
         }
         break;
@@ -46,20 +43,18 @@ auto DataIO::Parser::feed(uint8_t data) -> void
         break;
 
     case PAYLOAD:
-        if (m_expected_len-- > 0) {
+        if (m_expected_len > 0) {
             m_payloads.push_back(data);
+            XOR ^= data;
+            m_expected_len -= 1;
         }
         else {
-            for (const auto &it : m_payloads) {
-                XOR ^= it;
-            }
-
             if (XOR == data) {
                 m_state = END;
             }
             else {
                 m_payloads.clear();
-                m_state = HEAD1;
+                m_state = (data == FRAME_HEAD_1) ? HEAD2 : HEAD1;
             }
         }
         break;
@@ -77,7 +72,7 @@ auto DataIO::Parser::feed(uint8_t data) -> void
 }
 
 
-auto DataIO::Parser::feed_all(uint8_t* data, size_t size) -> void
+void DataIO::Parser::feed_all(uint8_t* data, size_t size)
 {
     if (size <= 0) return;
 
@@ -94,15 +89,23 @@ auto DataIO::Parser::feed_all(uint8_t* data, size_t size) -> void
 }
 
 
-auto DataIO::Parser::register_callback(callback_t on_frame_parsed) -> void
+void DataIO::Parser::feed_all(char* data, size_t size)
 {
-    m_on_frame_parsed = on_frame_parsed;
+    feed_all(reinterpret_cast<uint8_t*>(data), size);
 }
 
 
-
-
-auto DataIO::bigEndian_data_parser(uint8_t high, uint8_t low) -> uint16_t
+auto DataIO::make_bigEndian_data(uint8_t high, uint8_t low) -> uint16_t
 {
     return ((uint16_t)high << 8) + low;
+}
+
+
+void DataIO::Parser::reset() noexcept
+{
+    m_expected_len = 0;
+    XOR = 0;
+    m_parse_done = false;
+    m_state = HEAD1;
+    m_payloads.clear();
 }

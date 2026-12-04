@@ -3,26 +3,19 @@
 #include "system.hpp"
 #include <iostream>
 #include <cstdint>
-#include <deque>
 #include <thread>
+#include <vector>
+
+using boost::asio::error::interrupted;
 
 
-
-void on_frame_parsed(std::deque<uint8_t>& payload)
+void on_frame_parsed(const std::vector<uint8_t>& payload)
 {
-    static int count;
     // 数据包
     if (payload.size() == 4) {
-        uint8_t pl[4] = {};
-        for (int i = 0; i < 4; i++) {
-            pl[i] = payload.front();
-            payload.pop_front();
-        }
+        float angle = DataIO::make_bigEndian_data(payload[0], payload[1]);
+        float dist = DataIO::make_bigEndian_data(payload[2], payload[3]);
 
-        float angle = DataIO::bigEndian_data_parser(pl[0], pl[1]);
-        float dist = DataIO::bigEndian_data_parser(pl[2], pl[3]);
-
-        std::cout << "第 " << count++ << " 帧" << std::endl;
         std::cout << "angle: " << angle << "\n" << "dist: " << dist << std::endl;
     }
 }
@@ -31,16 +24,16 @@ void on_frame_parsed(std::deque<uint8_t>& payload)
 
 void _conn_handler(TCP::Conn&& conn)
 {
-    DataIO::Parser parser;
-    parser.register_callback(on_frame_parsed);
+    
 
+    DataIO::Parser parser(on_frame_parsed);
     std::vector<char> buf(1024, '\0');
 
     while (1)
     {
         // 接收
         TCP::IOData_t R = conn.op.recv(buf);
-        if (!System::keep_running && R.ec == boost::asio::error::interrupted) break; // 按下Ctrl+C视为正常退出
+        if (!System::keep_running && R.ec == interrupted) break; // 按下Ctrl+C视为正常退出
         else if (R.ec) {
             std::cerr << "接收数据时中断:" << R.ec.message() << std::endl;
             conn.op.close();
@@ -49,22 +42,19 @@ void _conn_handler(TCP::Conn&& conn)
 
         // 处理
         if (R.size > 0) {
-            parser.feed_all(
-                reinterpret_cast<uint8_t*>(buf.data()),
-                R.size
-            );
+            parser.feed_all(buf.data(), R.size);
 
             // 回显
             const char ACK[] = "received";
             R = conn.op.send(ACK, sizeof(ACK)-1);
-            if (!System::keep_running && R.ec == boost::asio::error::interrupted) break;
+            if (!System::keep_running && R.ec == interrupted) break;
         }
     }
 }
 
 
 
-// 测试用例：0xAA, 0x55, 0x05, 0x11, 0x94, 0x01, 0xF4, 0x75, 0x0D
+// 测试用例：AA 55 05 11 94 01 F4 75 0D
 
 auto main() -> int
 {
@@ -111,7 +101,7 @@ auto main() -> int
         }
     }
     catch (const boost::system::system_error& e) {
-        if (!System::keep_running && e.code() == boost::asio::error::interrupted) {
+        if (!System::keep_running && e.code() == interrupted) {
             std::cout << "手动退出" << std::endl;
             return 0;
         }

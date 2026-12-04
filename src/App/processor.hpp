@@ -1,7 +1,7 @@
 #pragma once
 #include <iostream>
 #include <functional>
-#include <deque>
+#include <vector>
 #include <cstdint>
 
 namespace DataIO
@@ -18,12 +18,12 @@ namespace DataIO
     class Parser
     {
         private: 
-            using deque = std::deque<uint8_t>;
-            using callback_t = std::function<void(deque&)>;
+            using vector = std::vector<uint8_t>;
+            using callback_t = std::function<void(const vector&)>;
             
         public: 
             ~Parser() = default;
-            Parser();
+            explicit Parser(callback_t callback);
 
         // 禁止拷贝，允许移动
         public:
@@ -37,17 +37,18 @@ namespace DataIO
 
         public:
             void feed_all(uint8_t* data, size_t size);
-            void register_callback(callback_t on_frame_parsed);
-        
+            void feed_all(char* data, size_t size);
+            void reset() noexcept;  
+
         private:
-            parser_state_t   m_state;
-            uint8_t          m_expected_len;
-            uint8_t          XOR;
-            deque            m_payloads;
-            bool             m_parse_done;
+            parser_state_t   m_state            = HEAD1;
+            uint8_t          m_expected_len     = 0;
+            uint8_t          XOR                = 0;
+            vector           m_payloads         = {};
+            bool             m_parse_done       = false;
             callback_t       m_on_frame_parsed;
     };
 
 
-    auto bigEndian_data_parser(uint8_t high, uint8_t low) -> uint16_t;
+    auto make_bigEndian_data(uint8_t high, uint8_t low) -> uint16_t;
 }
