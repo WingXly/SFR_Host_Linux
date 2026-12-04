@@ -1,4 +1,5 @@
 #include "syncTcp.hpp"
+#include <iostream>
 
 
 /* ---------- 组件 ----------*/
