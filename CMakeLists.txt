@@ -1,6 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
 
-
 set(CMAKE_PROJECT_NAME radar_host_linux)
 
 

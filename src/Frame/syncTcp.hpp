@@ -28,7 +28,7 @@ namespace TCP
     class Client;
 
 
-    /* --------------- 基  类 --------------- */
+    /* --------------- 组  件 --------------- */
 
 
     class Operation
@@ -37,9 +37,15 @@ namespace TCP
         friend class Conn;
 
         public:
-            virtual ~Operation() = default;
-            explicit Operation(tcp::socket socket_origin); // 工程实际中通常给单变量构造函数加上 explicit，防止在意想不到的地方发生主动构造
+            ~Operation() = default;
+            explicit Operation(tcp::socket&& socket_origin); // 工程实际中通常给单变量构造函数加上 explicit，防止在意想不到的地方发生主动构造
             explicit Operation(asio::io_context& io_origin);
+        
+        public:
+            Operation(const Operation&)                 = delete;
+            Operation& operator=(const Operation&)      = delete;
+            Operation(Operation&&) noexcept             = default;
+            Operation& operator=(Operation&&) noexcept  = default;
             
         /* 库函数封装 */
         public:
@@ -50,7 +56,7 @@ namespace TCP
     
         /* 成员变量 */
         private:
-            tcp::socket socket_;
+            std::unique_ptr<tcp::socket> socket_;
     };
 
 
@@ -84,10 +90,10 @@ namespace TCP
         friend class Operation;
 
         public:
-            Conn(const Conn&)               = delete;
-            Conn& operator=(const Conn&)    = delete;
-            explicit Conn(Conn&& origin); // Conn持有socket_，需要重写移动逻辑
-            Conn& operator=(Conn&&)         = delete;
+            Conn(const Conn&)                   = delete;
+            Conn& operator=(const Conn&)        = delete;
+            Conn(Conn&&) noexcept               = default;
+            Conn& operator=(Conn&&) noexcept    = default;
 
         public:
             ~Conn() = default;
