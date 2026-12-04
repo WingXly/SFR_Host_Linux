@@ -1,12 +1,12 @@
 #include "system.hpp"
 
 
-volatile sig_atomic_t System::keep_running = 1;
+volatile sig_atomic_t System::ok = 1;
 
 void System::sigint_handler(int sig)
 {
     // 仅仅修改标志位，千万不要在这里做 printf 等复杂操作！
-    keep_running = 0; 
+    ok = 0; 
 }
 
 

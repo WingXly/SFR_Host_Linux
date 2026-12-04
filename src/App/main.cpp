@@ -6,7 +6,10 @@
 #include <thread>
 #include <vector>
 
+namespace Main {
+
 using boost::asio::error::interrupted;
+
 
 
 void on_frame_parsed(const std::vector<uint8_t>& payload)
@@ -24,8 +27,6 @@ void on_frame_parsed(const std::vector<uint8_t>& payload)
 
 void _conn_handler(TCP::Conn&& conn)
 {
-    
-
     DataIO::Parser parser(on_frame_parsed);
     std::vector<char> buf(1024, '\0');
 
@@ -33,7 +34,7 @@ void _conn_handler(TCP::Conn&& conn)
     {
         // 接收
         TCP::IOData_t R = conn.op.recv(buf);
-        if (!System::keep_running && R.ec == interrupted) break; // 按下Ctrl+C视为正常退出
+        if (!System::ok && R.ec == interrupted) break; // 按下Ctrl+C视为正常退出
         else if (R.ec) {
             std::cerr << "接收数据时中断:" << R.ec.message() << std::endl;
             conn.op.close();
@@ -47,7 +48,7 @@ void _conn_handler(TCP::Conn&& conn)
             // 回显
             const char ACK[] = "received";
             R = conn.op.send(ACK, sizeof(ACK)-1);
-            if (!System::keep_running && R.ec == interrupted) break;
+            if (!System::ok && R.ec == interrupted) break;
         }
     }
 }
@@ -55,7 +56,6 @@ void _conn_handler(TCP::Conn&& conn)
 
 
 // 测试用例：AA 55 05 11 94 01 F4 75 0D
-
 auto main() -> int
 {
     System::set_sigint_handler();
@@ -101,7 +101,7 @@ auto main() -> int
         }
     }
     catch (const boost::system::system_error& e) {
-        if (!System::keep_running && e.code() == interrupted) {
+        if (!System::ok && e.code() == interrupted) {
             std::cout << "手动退出" << std::endl;
             return 0;
         }
@@ -109,4 +109,15 @@ auto main() -> int
         std::cerr << "TCP错误: " << e.what() << '\n';
         return 1;
     }
+}
+
+}
+
+
+
+
+
+int main()
+{
+    Main::main();
 }

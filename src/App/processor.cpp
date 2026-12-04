@@ -9,33 +9,26 @@
 
 
 DataIO::Parser::Parser(callback_t callback):
-    m_on_frame_parsed{callback}
+    handler_{callback}
 { }
 
 
-auto DataIO::Parser::feed(uint8_t data) -> void
+bool DataIO::Parser::feed(uint8_t data)
 {
     switch(m_state) {
     case HEAD1:
-        if (data == FRAME_HEAD_1) {
-            m_state = HEAD2;
-        }
+        if (data == FRAME_HEAD_1) m_state = HEAD2;
         break;
 
     case HEAD2:
-        if (data == FRAME_HEAD_2) {
-            m_state = LENGTH;
-        }
-        else if (data != FRAME_HEAD_1) {
-            m_state = HEAD1;
-        }
+        if (data == FRAME_HEAD_2) m_state = LENGTH;
+        else if (data != FRAME_HEAD_1) m_state = HEAD1;
         break;
 
     case LENGTH:
         if (data < 3) {
             m_state = HEAD1;
-        }
-        else {
+        } else {
             m_expected_len = data - 1;
             XOR = data;
             m_state = PAYLOAD;
@@ -47,12 +40,10 @@ auto DataIO::Parser::feed(uint8_t data) -> void
             m_payloads.push_back(data);
             XOR ^= data;
             m_expected_len -= 1;
-        }
-        else {
+        } else {
             if (XOR == data) {
                 m_state = END;
-            }
-            else {
+            } else {
                 m_payloads.clear();
                 m_state = (data == FRAME_HEAD_1) ? HEAD2 : HEAD1;
             }
@@ -60,38 +51,36 @@ auto DataIO::Parser::feed(uint8_t data) -> void
         break;
 
     case END:
-        if (data == FRAME_END) {
-            m_parse_done = true;
-        }
-        else {
-            m_payloads.clear();
-        }
+        if (data == FRAME_END)  return true;
+        else                    this->reset();
         m_state = (data == FRAME_HEAD_1) ? HEAD2 : HEAD1;
         break;
     }
+    return false;
 }
 
 
-void DataIO::Parser::feed_all(uint8_t* data, size_t size)
+int DataIO::Parser::feed_all(uint8_t* data, size_t size)
 {
-    if (size <= 0) return;
+    if (size <= 0) return -1;
+    int frame_count = 0;
 
-    for (int i = 0; i < size; i++)
-    {
-        feed(data[i]);
-        if (m_parse_done)
-        {
-            m_parse_done = false;
-            m_on_frame_parsed(m_payloads);
-            m_payloads.clear();
+    for (int i = 0; i < size; i++) {
+        if (feed(data[i])) {
+            vector frame = {};
+            frame.swap(m_payloads);
+            this->reset();
+            handler_(frame);
+            frame_count += 1;
         }
     }
+    return frame_count;
 }
 
 
-void DataIO::Parser::feed_all(char* data, size_t size)
+int DataIO::Parser::feed_all(char* data, size_t size)
 {
-    feed_all(reinterpret_cast<uint8_t*>(data), size);
+    return feed_all(reinterpret_cast<uint8_t*>(data), size);
 }
 
 
@@ -105,7 +94,5 @@ void DataIO::Parser::reset() noexcept
 {
     m_expected_len = 0;
     XOR = 0;
-    m_parse_done = false;
-    m_state = HEAD1;
     m_payloads.clear();
 }

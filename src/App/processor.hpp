@@ -1,5 +1,4 @@
 #pragma once
-#include <iostream>
 #include <functional>
 #include <vector>
 #include <cstdint>
@@ -33,11 +32,11 @@ namespace DataIO
             Parser& operator=(Parser&&)      = default;
 
         private:
-            void feed(uint8_t data);
+            bool feed(uint8_t data);
 
         public:
-            void feed_all(uint8_t* data, size_t size);
-            void feed_all(char* data, size_t size);
+            int feed_all(uint8_t* data, size_t size);
+            int feed_all(char* data, size_t size);
             void reset() noexcept;  
 
         private:
@@ -45,8 +44,7 @@ namespace DataIO
             uint8_t          m_expected_len     = 0;
             uint8_t          XOR                = 0;
             vector           m_payloads         = {};
-            bool             m_parse_done       = false;
-            callback_t       m_on_frame_parsed;
+            callback_t       handler_;
     };
 
 

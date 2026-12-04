@@ -9,7 +9,7 @@
 namespace System
 {
     // 全局标志位（注意：必须是 volatile sig_atomic_t 类型）
-    extern volatile sig_atomic_t keep_running;
+    extern volatile sig_atomic_t ok;
 
     // 回调函数
     void sigint_handler(int sig);
