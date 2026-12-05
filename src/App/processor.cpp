@@ -95,4 +95,5 @@ void DataIO::Parser::reset() noexcept
     m_expected_len = 0;
     XOR = 0;
     m_payloads.clear();
+    m_state = HEAD1;
 }

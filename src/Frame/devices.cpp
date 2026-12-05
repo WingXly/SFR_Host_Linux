@@ -29,7 +29,6 @@ Serial::Serial(Serial&& origin):
     port(origin.port)
 {
     origin.fd = -1;
-    
 }
 
 
@@ -64,24 +63,12 @@ auto Serial::open() -> bool
     cfsetspeed(&tty, B9600); // 设置波特率为 9600 (B9600 是宏定义)
 
     /* 配置控制模式标志 (c_cflag) */
-
     tty.c_cflag &= ~(CSIZE | PARENB | CSTOPB | CRTSCTS); 
     // CSIZE  : 清除字长（为后面设置8位做准备）
     // PARENB : 关闭奇偶校验 (No Parity)
     // CSTOPB : 1个停止位 (而不是2个)
     // CRTSCTS: 关闭硬件流控 (RTS/CTS)
     // &= ~(...) 表示将这几个位清零
-
-    /* 
-     * CSIZE的作用是指定字长，它占用2位掩码：
-     *
-     *  宏定义 |   CS5    CS6    CS7    CS8    CSIZE
-     *  真实值 |   00     01     10     11     11
-     *  
-     * 如果不清除CSIZE就指定字长，例如从CS8切换至CS5，
-     * 就会失败，因为指定字长使用的是“按位或”，无法从1变成0
-     */
-
     tty.c_cflag |= (CS8 | CLOCAL | CREAD);
     // CS8   : 指数据类型为 uint8_t （即：字长为8）
     // CLOCAL: 忽略调制解调器控制线（本地连接）
@@ -89,15 +76,11 @@ auto Serial::open() -> bool
     // |= 表示将这几个位置 1
 
     /* 配置输入模式标志 (c_iflag) */
+    tty.c_iflag &= ~(IXON | IXOFF | IXANY); // 关闭软件流控 (XON/XOFF)
+    tty.c_cc[VMIN] = 1;                     // 【关键】至少读到 1 个字节，read 函数才返回
+    tty.c_cc[VTIME] = 0;                    // 无超时限制（一直阻塞等待数据）
 
-    // 关闭软件流控 (XON/XOFF)
-    tty.c_iflag &= ~(IXON | IXOFF | IXANY);
-
-    // 配置控制字符 (c_cc)
-    tty.c_cc[VMIN] = 1;  // 【关键】至少读到 1 个字节，read 函数才返回
-    tty.c_cc[VTIME] = 0; // 无超时限制（一直阻塞等待数据）
-
-    // tcsetattr：让上面的配置立即生效 (TCSANOW)
+    /* tcsetattr：让上面的配置立即生效 (TCSANOW) */
     if (tcsetattr(fd, TCSANOW, &tty) == -1) {
         std::perror("tcsetattr");
         this->close();

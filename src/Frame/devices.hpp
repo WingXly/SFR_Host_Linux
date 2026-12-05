@@ -10,9 +10,9 @@ namespace Device
     class Serial
     {
         private:
-            int fd = -1;
-            termios tty{}; // 定义一个 termios 结构体，并初始化为全 0
-            const std::string port;
+            int                 fd = -1;
+            termios             tty{}; // 定义一个 termios 结构体，并初始化为全 0
+            const std::string   port;
 
         /* 禁止拷贝，允许移动 */
         public:

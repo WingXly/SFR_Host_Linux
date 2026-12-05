@@ -1,5 +1,4 @@
 #include "log.hpp"
-#include <format>
 #include <filesystem>
 #include <fstream>
 
@@ -20,18 +19,12 @@ auto Infomation::create_logfile(std::string dir, std::string file_name) -> std::
     if (!fs::exists(dir)) {
         std::error_code ec;
         fs::create_directories(dir, ec);
-        if (ec) {
-            std::cerr << "日志所需目录不存在且创建失败" << ec.message() << std::endl;
-            std::exit(1);
-        }
+        if (ec) throw Infomation::Error("日志所需目录不存在且创建失败");
     }
 
     // 创建并打开日志文件
     std::ofstream log(file_name, std::ios::app);
-    if (!log) {
-        std::cerr << "创建日志文件失败！" << std::endl;
-        std::exit(1);
-    }
+    if (!log) throw Infomation::Error("创建日志文件失败！");
 
     return log;
 }

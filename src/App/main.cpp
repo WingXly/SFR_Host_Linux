@@ -4,21 +4,20 @@
 #include "system.hpp"
 #include "log.hpp"
 
+#include <boost/asio/error.hpp>
 #include <iostream>
 #include <cstdint>
+#include <stdexcept>
 #include <thread>
 #include <vector>
-#include <fstream>
 #include <format>
 
 
 namespace Main {
 
-using boost::asio::error::interrupted;
+namespace error = boost::asio::error;
 
 
-
-// TODO: 将解析出来的数据存储到文件中。文件的声明先于parser的声明，因此文件的析构后于parser的析构
 
 void _conn_handler(TCP::Conn&& conn)
 {
@@ -33,44 +32,50 @@ void _conn_handler(TCP::Conn&& conn)
 
     // 配置解析器与解析函数
     unsigned int frame_count = 0;
-    DataIO::Parser parser {
-        [&](const std::vector<uint8_t>& payload)
-        {
-            // 数据包
-            if (payload.size() == 4) {
-                float angle = DataIO::make_bigEndian_data(payload[0], payload[1]);
-                float dist = DataIO::make_bigEndian_data(payload[2], payload[3]);
-                std::cout << tid << "> 第" << ++frame_count << "帧: " << std::endl;
-                std::cout << "angle: " << angle << std::endl;
-                std::cout << "dist: "  << dist  << std::endl;
-                log << tid << ": " << frame_count << "$ " << angle << "," << dist << std::endl;
-            }
+    DataIO::Parser parser {[&](const std::vector<uint8_t>& payload)
+    {
+        // 数据包
+        if (payload.size() == 4) {
+            float angle = DataIO::make_bigEndian_data(payload[0], payload[1]);
+            float dist = DataIO::make_bigEndian_data(payload[2], payload[3]);
+            std::cout << tid << "> 第" << ++frame_count << "帧: " << std::endl;
+            std::cout << "angle: " << angle << std::endl;
+            std::cout << "dist: "  << dist  << std::endl;
+            log << std::format("{}: {}$ {}, {}", tid, frame_count, angle, dist) << std::endl;
         }
-    };
+    }};
 
     // 线程主要任务
     std::vector<char> buf(1024, '\0');
-    while (System::ok)
-    {
-        // 接收
-        TCP::IOData_t R = conn.op.recv(buf);
-        if (!System::ok && R.ec == interrupted) break; // 按下Ctrl+C视为正常退出
-        else if (R.ec) {
-            std::cerr << tid << "> 接收数据时中断:" << R.ec.message() << std::endl;
-            conn.op.close();
-            log.close();
+    try {
+        while (System::ok) {
+            // 接收
+            TCP::IOData_t R = conn.op.recv(buf);
+            if (R.ec) throw std::runtime_error(R.ec.message());
+
+            // 处理
+            if (R.size > 0) {
+                parser.feed_all(buf.data(), R.size);
+
+                R = conn.op.send("received", 8); // 回显
+                if (R.ec) throw std::runtime_error(R.ec.message());
+            } else {
+                throw std::runtime_error("TCP连接已结束");
+            }
+        }
+    } catch (const boost::system::system_error& e) {
+        if (!System::ok && e.code() == error::interrupted) {
+            return;
+        } else {
+            std::cerr << tid << "> 接收数据时中断:" << e.what() << std::endl;
             return;
         }
-
-        // 处理
-        if (R.size > 0) {
-            parser.feed_all(buf.data(), R.size);
-
-            // 回显
-            const char ACK[] = "received";
-            R = conn.op.send(ACK, sizeof(ACK)-1);
-            if (!System::ok && R.ec == interrupted) break;
-        }
+    } catch (const Infomation::Error& e) {
+        std::cerr << tid << "> " << e.what() << std::endl;
+        return;
+    } catch (const std::runtime_error& e) {
+        std::cerr << tid << "> 接收数据时中断:" << e.what() << std::endl;
+        return;
     }
 }
 
@@ -87,18 +92,17 @@ int main_from_tcp()
         while(System::ok) {
             TCP::Conn conn = server.listen();
             std::cout << "TCP建链成功" << std::endl;
-
             connections.emplace_back(_conn_handler, std::move(conn));
         }
     }
     catch (const boost::system::system_error& e) {
-        if (!System::ok && e.code() == interrupted) {
+        if (!System::ok && e.code() == error::interrupted) {
             std::cout << "手动退出" << std::endl;
             return 0;
+        } else {
+            std::cerr << "TCP错误: " << e.what() << '\n';
+            return 1;
         }
-
-        std::cerr << "TCP错误: " << e.what() << '\n';
-        return 1;
     }
     return 0;
 }
@@ -109,11 +113,8 @@ int main_from_tcp()
 int main_from_usb()
 {
     try {
-        Device::Serial usb("/dev/tty0");
-        if (!usb.alive()) {
-            std::cerr << "USB串口打开失败" << std::endl;
-            return 1;
-        }
+        Device::Serial usb("/dev/ttyUSB0");
+        if (!usb.alive()) throw std::runtime_error("USB串口打开失败");
 
         // 启用日志
         auto ymd = Infomation::today();
@@ -145,24 +146,29 @@ int main_from_usb()
 
             if (s == -1) {
                 if (errno == EINTR) continue;
-                std::cerr << "读取数据时异常" << std::endl;
                 log << "读取数据时异常" << std::endl;
-                usb.close();
-                return 1;
+                throw std::runtime_error("读取数据时异常");
             } else if (s == 0) {
-                std::cout << "串口连接已结束" << std::endl;
                 log << "串口连接已结束" << std::endl;
+                throw std::runtime_error("串口连接已结束");
+                return 0;
             }
 
-            parser.feed_all(buf, strlen(reinterpret_cast<char*>(buf)));
-        }
-    }
-    catch (const boost::system::error_code& e) {
-        if (!System::ok && errno == EINTR) {
-            std::cout << "手动退出" << std::endl;
-            return 0;
+            parser.feed_all(buf, static_cast<size_t>(s));
         }
 
+    } catch (const boost::system::system_error& e) {
+        if (!System::ok && e.code() == error::interrupted) {
+            std::cout << "手动退出" << std::endl;
+            return 0;
+        } else {
+            std::cerr << "USB串口异常: " << e.what() << '\n';
+            return 1;
+        }
+    } catch (const Infomation::Error& e) {
+        std::cerr << e.what() << std::endl;
+        return 1;
+    } catch (const std::runtime_error& e) {
         std::cerr << "USB串口异常: " << e.what() << '\n';
         return 1;
     }
@@ -188,5 +194,4 @@ int main_from_usb()
     } else {
         std::cout << "未找到指定的方法" << std::endl;
     }
-    
 }
