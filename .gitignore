@@ -1,2 +1,6 @@
 .vscode/
 build/
+CMakeFiles/
+.cache/
+compile_commands.json
+logs/
