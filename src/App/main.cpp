@@ -5,39 +5,81 @@
 #include <cstdint>
 #include <thread>
 #include <vector>
+#include <fstream>
+#include <chrono>
+#include <format>
+#include <filesystem>
 
 namespace Main {
 
+namespace fs = std::filesystem;
+namespace chrono = std::chrono;
 using boost::asio::error::interrupted;
 
 
 
-void on_frame_parsed(const std::vector<uint8_t>& payload)
-{
-    // 数据包
-    if (payload.size() == 4) {
-        float angle = DataIO::make_bigEndian_data(payload[0], payload[1]);
-        float dist = DataIO::make_bigEndian_data(payload[2], payload[3]);
-
-        std::cout << "angle: " << angle << "\n" << "dist: " << dist << std::endl;
-    }
-}
-
-
+// TODO: 将解析出来的数据存储到文件中。文件的声明先于parser的声明，因此文件的析构后于parser的析构
 
 void _conn_handler(TCP::Conn&& conn)
 {
-    DataIO::Parser parser(on_frame_parsed);
-    std::vector<char> buf(1024, '\0');
+    // 获取进程编号
+    auto thread_attr = std::this_thread::get_id();
+    unsigned int tid = std::hash<std::thread::id>{}(thread_attr);
+    
+    // 获取当前日期
+    auto now = chrono::system_clock::now();     // 1. 获取当前时间点
+    auto today = chrono::floor<chrono::days>(now);      // 2. 将其“向下取整”到天，得到“今天”的起点
+    chrono::year_month_day ymd {today};                 // 3. 转换为 year_month_day 类型
 
-    while (1)
+    // 设置日志及其文件夹路径
+    std::string dir  = std::format("logs/{}", ymd);
+    std::string path = std::format("{}/{}.log", dir, tid);
+
+    // 确保目录存在
+    if (!fs::exists(dir)) {
+        std::error_code ec;
+        fs::create_directories(dir, ec);
+        if (ec) {
+            std::cerr << tid << ": 日志所需目录不存在且创建失败" << ec.message() << std::endl;
+            return; 
+        }
+    }
+
+    // 创建并打开日志文件
+    std::ofstream log(path, std::ios::app);
+    if (!log) {
+        std::cerr << tid << ": 创建日志文件失败！" << std::endl;
+        return;
+    }
+
+    // 配置解析器与解析函数
+    unsigned int frame_count = 0;
+    DataIO::Parser parser {
+        [&](const std::vector<uint8_t>& payload)
+        {
+            // 数据包
+            if (payload.size() == 4) {
+                float angle = DataIO::make_bigEndian_data(payload[0], payload[1]);
+                float dist = DataIO::make_bigEndian_data(payload[2], payload[3]);
+                std::cout << tid << "> 第" << ++frame_count << "帧: " << std::endl;
+                std::cout << "angle: " << angle << std::endl;
+                std::cout << "dist: "  << dist  << std::endl;
+                log << tid << ": " << frame_count << "$ " << angle << "," << dist << std::endl;
+            }
+        }
+    };
+
+    // 线程主要任务
+    std::vector<char> buf(1024, '\0');
+    while (System::ok)
     {
         // 接收
         TCP::IOData_t R = conn.op.recv(buf);
         if (!System::ok && R.ec == interrupted) break; // 按下Ctrl+C视为正常退出
         else if (R.ec) {
-            std::cerr << "接收数据时中断:" << R.ec.message() << std::endl;
+            std::cerr << tid << "> 接收数据时中断:" << R.ec.message() << std::endl;
             conn.op.close();
+            log.close();
             return;
         }
 
@@ -56,7 +98,7 @@ void _conn_handler(TCP::Conn&& conn)
 
 
 // 测试用例：AA 55 05 11 94 01 F4 75 0D
-auto main() -> int
+int main()
 {
     System::set_sigint_handler();
 
@@ -64,8 +106,8 @@ auto main() -> int
         TCP::Server server("127.0.0.1", 8080);
         std::vector<std::jthread> connections;
 
+        std::cout << "等待TCP连接..." << std::endl;
         while(1) {
-            std::cout << "等待TCP连接..." << std::endl;
             TCP::Conn conn = server.listen();
             std::cout << "TCP建链成功" << std::endl;
 
@@ -96,8 +138,6 @@ auto main() -> int
              * 3. 如果此时 b 的参数类型为 TCP::Conn&
              *      无法使用右值来构造一个非const左值，会直接报错
              */
-
-            std::cout << "断开连接" << std::endl;
         }
     }
     catch (const boost::system::system_error& e) {
@@ -111,13 +151,10 @@ auto main() -> int
     }
 }
 
-}
 
 
 
 
-
-int main()
-{
+} int main() {
     Main::main();
 }

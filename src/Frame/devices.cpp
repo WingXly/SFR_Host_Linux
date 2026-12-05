@@ -6,8 +6,8 @@
 using namespace Device;
 
 
-Serial::Serial(const char* port_)
-: port(static_cast<std::string>(port_))
+Serial::Serial(const char* port_):
+    port(static_cast<std::string>(port_))
 {
     if (fd == -1) {
         this->open();
@@ -23,8 +23,10 @@ Serial::~Serial() noexcept
 }
 
 
-Serial::Serial(Serial&& origin)
-: fd(origin.fd), tty(origin.tty), port(origin.port)
+Serial::Serial(Serial&& origin):
+    fd(origin.fd),
+    tty(origin.tty),
+    port(origin.port)
 {
     origin.fd = -1;
     
