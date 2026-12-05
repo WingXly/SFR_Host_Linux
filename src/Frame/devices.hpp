@@ -16,10 +16,10 @@ namespace Device
 
         /* 禁止拷贝，允许移动 */
         public:
-            Serial(const Serial&) = delete;
-            Serial& operator= (const Serial&) = delete;
+            Serial(const Serial&)               = delete;
+            Serial& operator= (const Serial&)   = delete;
             Serial(Serial&&); // 移动时需要重写fd的转移逻辑
-            Serial& operator= (Serial&&) = delete;
+            Serial& operator= (Serial&&)        = delete;
 
         public:
             Serial(const char* port_);

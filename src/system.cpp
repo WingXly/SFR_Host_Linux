@@ -31,5 +31,5 @@ void System::set_sigint_handler()
         return;
     }
 
-    printf("程序已启动。按 Ctrl+C 退出。\n");
+    std::cout << "程序已启动。按 Ctrl+C 退出" << std::endl;
 }

@@ -1,8 +1,10 @@
+#include "Frame/devices.hpp"
 #include "processor.hpp"
 #include "Frame/syncTcp.hpp"
 #include "system.hpp"
 #include <iostream>
 #include <cstdint>
+#include <system_error>
 #include <thread>
 #include <vector>
 #include <fstream>
@@ -98,16 +100,14 @@ void _conn_handler(TCP::Conn&& conn)
 
 
 // 测试用例：AA 55 05 11 94 01 F4 75 0D
-int main()
+int main_from_tcp()
 {
-    System::set_sigint_handler();
-
     try {
         TCP::Server server("127.0.0.1", 8080);
         std::vector<std::jthread> connections;
 
         std::cout << "等待TCP连接..." << std::endl;
-        while(1) {
+        while(System::ok) {
             TCP::Conn conn = server.listen();
             std::cout << "TCP建链成功" << std::endl;
 
@@ -149,12 +149,109 @@ int main()
         std::cerr << "TCP错误: " << e.what() << '\n';
         return 1;
     }
+    return 0;
+}
+
+
+
+int main_from_usb()
+{
+    try {
+        Device::Serial usb("/dev/tty0");
+        if (!usb.alive()) {
+            std::cerr << "USB串口打开失败" << std::endl;
+            return 1;
+        }
+
+        // 启用日志
+        auto now = chrono::system_clock::now();     // 1. 获取当前时间点
+        auto today = chrono::floor<chrono::days>(now);      // 2. 将其“向下取整”到天，得到“今天”的起点
+        chrono::year_month_day ymd {today};                 // 3. 转换为 year_month_day 类型
+        // 设置日志及其文件夹路径
+        std::string dir  = std::format("logs/{}", ymd);
+        std::string path = std::format("{}/usb.log", dir);
+        // 确保目录存在
+        if (!fs::exists(dir)) {
+            std::error_code ec;
+            fs::create_directories(dir, ec);
+            if (ec) {
+                std::cerr << "日志所需目录不存在且创建失败" << ec.message() << std::endl;
+                return 1; 
+            }
+        }
+        // 创建并打开日志文件
+        std::ofstream log(path, std::ios::app);
+        if (!log) {
+            std::cerr << "创建日志文件失败！" << std::endl;
+            return 1;
+        }
+
+        // 配置解析器与解析函数
+        unsigned int frame_count = 0;
+        DataIO::Parser parser {
+            [&](const std::vector<uint8_t>& payload)
+            {
+                // 数据包
+                if (payload.size() == 4) {
+                    float angle = DataIO::make_bigEndian_data(payload[0], payload[1]);
+                    float dist = DataIO::make_bigEndian_data(payload[2], payload[3]);
+                    std::cout << "第" << ++frame_count << "帧: " << std::endl;
+                    std::cout << "angle: " << angle << std::endl;
+                    std::cout << "dist: "  << dist  << std::endl;
+                    log << frame_count << "$ " << angle << "," << dist << std::endl;
+                }
+            }
+        };
+
+        // 开始记录
+        std::uint8_t buf[256] = {};
+        while(System::ok) {
+            ssize_t s = usb.read(buf, sizeof(buf));
+
+            if (s == -1) {
+                if (errno == EINTR) continue;
+                std::cerr << "读取数据时异常" << std::endl;
+                log << "读取数据时异常" << std::endl;
+                usb.close();
+                return 1;
+            } else if (s == 0) {
+                std::cout << "串口连接已结束" << std::endl;
+                log << "串口连接已结束" << std::endl;
+            }
+
+            parser.feed_all(buf, strlen(reinterpret_cast<char*>(buf)));
+        }
+    }
+    catch (const boost::system::error_code& e) {
+        if (!System::ok && errno == EINTR) {
+            std::cout << "手动退出" << std::endl;
+            return 0;
+        }
+
+        std::cerr << "USB串口异常: " << e.what() << '\n';
+        return 1;
+    }
+    return 0;
 }
 
 
 
 
 
-} int main() {
-    Main::main();
+} int main(int argc, char* argv[]) {
+    if (argc < 2) {
+        std::cout << "请指定数据来自TCP或USB" << std::endl;
+        return 0;
+    }
+
+    System::set_sigint_handler();
+
+    if (strcmp(argv[1], "tcp") == 0) {
+        return Main::main_from_tcp();
+    } else if (strcmp(argv[1], "usb") == 0) {
+        return Main::main_from_usb();
+    } else {
+        std::cout << "未找到指定的方法" << std::endl;
+    }
+    
 }
