@@ -19,12 +19,14 @@ auto Infomation::create_logfile(std::string dir, std::string file_name) -> std::
     if (!fs::exists(dir)) {
         std::error_code ec;
         fs::create_directories(dir, ec);
-        if (ec) throw Infomation::Error("日志所需目录不存在且创建失败");
+        if (ec) throw Infomation::Error("日志所需目录不存在且创建失败: " + dir + "$ " + ec.message());
     }
 
     // 创建并打开日志文件
     std::ofstream log(file_name, std::ios::app);
-    if (!log) throw Infomation::Error("创建日志文件失败！");
+    if (!log) throw Infomation::Error("创建日志文件失败: " + dir);
+
+    log.exceptions(std::ios::failbit | std::ios::badbit);
 
     return log;
 }
