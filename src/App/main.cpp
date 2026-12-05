@@ -2,20 +2,18 @@
 #include "processor.hpp"
 #include "Frame/syncTcp.hpp"
 #include "system.hpp"
+#include "log.hpp"
+
 #include <iostream>
 #include <cstdint>
-#include <system_error>
 #include <thread>
 #include <vector>
 #include <fstream>
-#include <chrono>
 #include <format>
-#include <filesystem>
+
 
 namespace Main {
 
-namespace fs = std::filesystem;
-namespace chrono = std::chrono;
 using boost::asio::error::interrupted;
 
 
@@ -27,32 +25,11 @@ void _conn_handler(TCP::Conn&& conn)
     // 获取进程编号
     auto thread_attr = std::this_thread::get_id();
     unsigned int tid = std::hash<std::thread::id>{}(thread_attr);
-    
-    // 获取当前日期
-    auto now = chrono::system_clock::now();     // 1. 获取当前时间点
-    auto today = chrono::floor<chrono::days>(now);      // 2. 将其“向下取整”到天，得到“今天”的起点
-    chrono::year_month_day ymd {today};                 // 3. 转换为 year_month_day 类型
 
     // 设置日志及其文件夹路径
-    std::string dir  = std::format("logs/{}", ymd);
+    std::string dir  = std::format("logs/{}", Infomation::today());
     std::string path = std::format("{}/{}.log", dir, tid);
-
-    // 确保目录存在
-    if (!fs::exists(dir)) {
-        std::error_code ec;
-        fs::create_directories(dir, ec);
-        if (ec) {
-            std::cerr << tid << ": 日志所需目录不存在且创建失败" << ec.message() << std::endl;
-            return; 
-        }
-    }
-
-    // 创建并打开日志文件
-    std::ofstream log(path, std::ios::app);
-    if (!log) {
-        std::cerr << tid << ": 创建日志文件失败！" << std::endl;
-        return;
-    }
+    auto log = Infomation::create_logfile(dir, path);
 
     // 配置解析器与解析函数
     unsigned int frame_count = 0;
@@ -112,32 +89,6 @@ int main_from_tcp()
             std::cout << "TCP建链成功" << std::endl;
 
             connections.emplace_back(_conn_handler, std::move(conn));
-            /* 
-             * jthread() 会将传入的参数先完美转发（std::forward）到子线程，再在子线程中将它以右值引用的形式保存，由此保证主线程与子线程的环境隔离
-             * 但是，完美转发一个对象实际上就是把它深拷贝一份，而 TCP::Conn 的拷贝构造函数 = delete
-             * 所以此处必须用 std::move()，把它的右值引用完美转发到子线程
-             * 
-             * std::move() 的作用是：剥离掉传入对象的所有引用，然后强制给它套上一层右值引用，
-             * 因此 std::move(conn) 的类型是 TCP::Conn&&
-             *
-             * 由于jthread会把完美转发到子线程的参数在子线程中以右值引用的形式保存，
-             * 即传入的参数在子线程中变为 std::move(TCP::Conn)&& 类型，也就是 TCP::Conn&& && 类型
-             * 这导致了引用折叠：
-             *      T& &    折叠为  T&
-             *      T& &&   折叠为  T&
-             *      T&& &   折叠为  T&
-             *      T&& &&  折叠为  T&&
-             * 最终，TCP::Conn&& && 会折叠成 TCP::Conn&&
-             * 也就是说，最终传入 _conn_handler() 的参数类型会变成 TCP::Conn&&
-             * 
-             * 假设 _conn_handler() 实参（也就是传给它的参数）名为 a，_conn_handler() 的形参名为b
-             * 1. 如果此时 b 的参数类型为 TCP::Conn&&
-             *      b 和 a 会共同引用那个 jthread() 完美转发来的 TCP::Conn&& 变量
-             * 2. 如果此时 b 的参数类型为 TCP::Conn
-             *      会触发 b(a) 构造函数，由于a是右值所以这是一个移动构造函数
-             * 3. 如果此时 b 的参数类型为 TCP::Conn&
-             *      无法使用右值来构造一个非const左值，会直接报错
-             */
         }
     }
     catch (const boost::system::system_error& e) {
@@ -154,6 +105,7 @@ int main_from_tcp()
 
 
 
+// 测试用例：AA 55 05 11 94 01 F4 75 0D
 int main_from_usb()
 {
     try {
@@ -164,27 +116,10 @@ int main_from_usb()
         }
 
         // 启用日志
-        auto now = chrono::system_clock::now();     // 1. 获取当前时间点
-        auto today = chrono::floor<chrono::days>(now);      // 2. 将其“向下取整”到天，得到“今天”的起点
-        chrono::year_month_day ymd {today};                 // 3. 转换为 year_month_day 类型
-        // 设置日志及其文件夹路径
+        auto ymd = Infomation::today();
         std::string dir  = std::format("logs/{}", ymd);
         std::string path = std::format("{}/usb.log", dir);
-        // 确保目录存在
-        if (!fs::exists(dir)) {
-            std::error_code ec;
-            fs::create_directories(dir, ec);
-            if (ec) {
-                std::cerr << "日志所需目录不存在且创建失败" << ec.message() << std::endl;
-                return 1; 
-            }
-        }
-        // 创建并打开日志文件
-        std::ofstream log(path, std::ios::app);
-        if (!log) {
-            std::cerr << "创建日志文件失败！" << std::endl;
-            return 1;
-        }
+        auto log = Infomation::create_logfile(dir, path);
 
         // 配置解析器与解析函数
         unsigned int frame_count = 0;
