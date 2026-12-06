@@ -14,13 +14,6 @@ namespace TCP
     namespace asio = boost::asio;
     using tcp = asio::ip::tcp;
 
-
-    struct IOData_t {
-        std::size_t size = 0;
-        boost::system::error_code ec = {};
-    };
-
-
     class SocketOperation;
     class Server;
     class Conn;
@@ -48,10 +41,10 @@ namespace TCP
             
         /* 库函数封装 */
         public:
-            bool close();                                           // 关闭连接。当socket最终处于关闭状态时返回true，否则返回false。
-            auto send(const std::vector<char>& data) -> IOData_t;   // （阻塞式）发送一段消息。返回值的size表示已发送的字节数。
-            auto send(const char* data, const size_t size) -> IOData_t;
-            auto recv(std::vector<char>& buffer) -> IOData_t;       // （阻塞式）尽可能多的接收一段消息，但是不会超过参数所能承载的上限。
+            bool close();                                               // 关闭连接。当socket最终处于关闭状态时返回true，否则返回false。
+            auto send(const std::vector<char>& data) -> std::size_t;    // （阻塞式）发送一段消息。返回值的size表示已发送的字节数。
+            auto send(const char* data, const size_t size) -> std::size_t;
+            auto recv(std::vector<char>& buffer) -> std::size_t;        // （阻塞式）尽可能多的接收一段消息，但是不会超过参数所能承载的上限。
     
         /* 成员变量 */
         private:
@@ -97,8 +90,13 @@ namespace TCP
         public:
             ~Conn() = default;
             explicit Conn(tcp::socket socket_origin);
-        
+
         public:
+            // 语法糖：conn->recv(...) 等价于 conn.op.recv(...)
+            auto operator->()       -> Operation*       { return &op; }
+            auto operator->() const -> const Operation* { return &op; }
+        
+        private:
             Operation op;
     };
 
@@ -122,12 +120,16 @@ namespace TCP
 
         public:
             bool open(); // 关闭旧连接并重新连接。重新连接成功则返回true，否则返回false。
+
+        public:
+            // client->recv(...) 等价于 client.op.recv(...)
+            auto operator->()       -> Operation*       { return &op; }
+            auto operator->() const -> const Operation* { return &op; }
         
         private:
             asio::io_context    io_;
             const std::string   address_;
             std::uint16_t       port_;
-        public:
             Operation           op;
     };
 }

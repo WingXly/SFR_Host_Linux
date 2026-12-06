@@ -52,16 +52,14 @@ void _conn_handler(TCP::Conn&& conn)
     std::vector<char> buf(1024, '\0');
     while (System::ok) {
         // 接收
-        TCP::IOData_t R = conn.op.recv(buf);
-        if (R.ec) throw boost::system::system_error(R.ec);
-        if (R.size == 0) throw std::runtime_error("TCP连接已结束或发生未知错误"); 
+        std::size_t recv_size = conn->recv(buf);
+        if (recv_size == 0) throw std::runtime_error("TCP连接已结束或发生未知错误"); 
 
         // 解析
-        parser.feed_all(buf.data(), R.size);
+        parser.feed_all(buf.data(), recv_size);
 
         // 回显
-        R = conn.op.send("received", 8);
-        if (R.ec) throw boost::system::system_error(R.ec);
+        recv_size = conn->send("received", 8);
     }
 
 

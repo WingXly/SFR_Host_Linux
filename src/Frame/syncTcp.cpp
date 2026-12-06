@@ -32,38 +32,24 @@ bool TCP::Operation::close()
 }
 
 
-auto TCP::Operation::send(const std::vector<char>& data) -> IOData_t
+auto TCP::Operation::send(const std::vector<char>& data) -> std::size_t
 {
-    IOData_t R = {};
-    if (!socket_) return R;
-    R.size = asio::write(*socket_, asio::buffer(data), R.ec);
-    if (R.ec) {
-        std::cerr << "发送时中断：" << R.ec.message() << std::endl;
-        std::cerr << "本次发送字节 " << R.size << " 个" << std::endl;
-    }
-    return R;
+    if (!socket_) return 0;
+    return asio::write(*socket_, asio::buffer(data));
 }
 
 
-auto TCP::Operation::send(const char* data, const size_t size) -> IOData_t
+auto TCP::Operation::send(const char* data, const size_t size) -> std::size_t
 {
-    IOData_t R = {};
-    if (!socket_) return R;
-    R.size = asio::write(*socket_, asio::buffer(data, size), R.ec);
-    if (R.ec) {
-        std::cerr << "发送时中断：" << R.ec.message() << std::endl;
-        std::cerr << "本次发送字节 " << R.size << " 个" << std::endl;
-    }
-    return R;
+    if (!socket_) return 0;
+    return asio::write(*socket_, asio::buffer(data, size));
 }
 
 
-auto TCP::Operation::recv(std::vector<char>& buffer) -> IOData_t
+auto TCP::Operation::recv(std::vector<char>& buffer) -> std::size_t
 {
-    IOData_t R = {};
-    if (!socket_) return R;
-    R.size = socket_->read_some(asio::buffer(buffer, buffer.size()), R.ec);
-    return R;
+    if (!socket_) return 0;
+    return socket_->read_some(asio::buffer(buffer, buffer.size()));
 }
 
 
