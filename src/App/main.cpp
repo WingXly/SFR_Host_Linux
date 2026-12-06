@@ -13,6 +13,7 @@
 #include <thread>
 #include <vector>
 #include <format>
+#include <cstdlib>
 
 namespace Main {
 
@@ -39,7 +40,7 @@ void _conn_handler(TCP::Conn&& conn)
         // 数据包
         if (payload.size() == 4) {
             float angle = DataIO::make_bigEndian_data(payload[0], payload[1]);
-            float dist = DataIO::make_bigEndian_data(payload[2], payload[3]);
+            float dist  = DataIO::make_bigEndian_data(payload[2], payload[3]);
             std::cout << tid << "> 第" << ++frame_count << "帧: " << std::endl;
             std::cout << "angle: " << angle << std::endl;
             std::cout << "dist: "  << dist  << std::endl;
@@ -64,7 +65,7 @@ void _conn_handler(TCP::Conn&& conn)
     }
 
 
-    
+
     } catch (const boost::system::system_error& e) {
         if (!System::ok && e.code() == error::interrupted) {
             std::cerr << tid << "> 主动结束" << std::endl;
@@ -97,8 +98,8 @@ int main_from_tcp()
     try {
     TCP::Server server("127.0.0.1", 8080);
     std::vector<std::jthread> connections;
-
     std::cout << "等待TCP连接..." << std::endl;
+
     while(System::ok) {
         TCP::Conn conn = server.listen();
         std::cout << "TCP建链成功" << std::endl;
@@ -111,15 +112,15 @@ int main_from_tcp()
     } catch (const boost::system::system_error& e) {
         if (!System::ok && e.code() == error::interrupted) {
             std::cout << "手动退出" << std::endl;
-            return 0;
+            std::system("killall radar_host_linux"); // 不用异步 IO 就只能自杀
         } else {
             std::cerr << "TCP错误: " << e.what() << '\n';
-            return 1;
+            std::system("killall radar_host_linux"); // 不用异步 IO 就只能自杀
         }
 
     } catch (const std::exception& e) {
         std::cerr << "连接失败: " << e.what() << std::endl;
-        return 1;
+        std::system("killall radar_host_linux"); // 不用异步 IO 就只能自杀
     }
 
     return 0;
@@ -150,7 +151,7 @@ int main_from_usb()
             // 数据包
             if (payload.size() == 4) {
                 float angle = DataIO::make_bigEndian_data(payload[0], payload[1]);
-                float dist = DataIO::make_bigEndian_data(payload[2], payload[3]);
+                float dist  = DataIO::make_bigEndian_data(payload[2], payload[3]);
                 std::cout << "第" << ++frame_count << "帧: " << std::endl;
                 std::cout << "angle: " << angle << std::endl;
                 std::cout << "dist: "  << dist  << std::endl;
