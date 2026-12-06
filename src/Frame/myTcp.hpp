@@ -27,7 +27,7 @@ namespace TCP2
 
     /* ---------- 异常类型 ---------- */
 
-    class Error : std::runtime_error
+    class Error : public std::runtime_error
     {
         public:
         explicit Error(const std::string& msg):
@@ -51,7 +51,7 @@ namespace TCP2
     {
         public:
             ~Service();
-            Service(const char* address, std::uint16_t port);
+            Service(in_addr_t INADDR, std::uint16_t port);
         
         public:
             Service(const Service&)             = delete;
@@ -74,8 +74,7 @@ namespace TCP2
         #define READ_BUFFER_SIZE 1024
 
         public:
-            ~Conn() = default;
-            Conn(); // 仅用于发生异常时临时构造一个 Conn
+            ~Conn();
             Conn(fd_t client_fd, sockaddr_in&& client_addr); // 由 Service::listen() 产生的连接
         
         public:
@@ -85,8 +84,8 @@ namespace TCP2
             Conn& operator=(Conn&&)         = delete;
         
         public:
-            auto write(const char* data, const size_t size) const -> std::size_t;
-            auto write(std::vector<char>& data) const -> std::size_t;
+            auto send(const char* data, const size_t size) const -> std::size_t;
+            auto send(std::vector<char>& data) const -> std::size_t;
             auto recv(char* container, const size_t size) -> std::size_t;
             auto recv(std::vector<char>& buf) -> std::size_t;
             void close();
@@ -94,6 +93,5 @@ namespace TCP2
         private:
             std::unique_ptr<fd_t>           client_fd_;
             std::unique_ptr<sockaddr_in>    client_addr;
-            char                            read_buffer[READ_BUFFER_SIZE];
     };
 }

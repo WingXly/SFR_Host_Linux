@@ -14,7 +14,7 @@ TCP2::Service::~Service()
 }
 
 
-TCP2::Service::Service(const char* address, std::uint16_t port):
+TCP2::Service::Service(in_addr_t INADDR, std::uint16_t port):
     server_fd_ {socket(AF_INET, SOCK_STREAM, 0)} // 1. 创建服务端 Socket 套接字
 {
     if (server_fd_ == -1) {
@@ -34,7 +34,7 @@ TCP2::Service::Service(const char* address, std::uint16_t port):
     sockaddr_in server_addr_;
     server_addr_.sin_family         =   AF_INET;
     server_addr_.sin_port           =   ::htons(port);
-    server_addr_.sin_addr.s_addr    =   INADDR_ANY;
+    server_addr_.sin_addr.s_addr    =   INADDR;
 
     // 4. 开启监听属性
     int R = bind(
@@ -42,8 +42,8 @@ TCP2::Service::Service(const char* address, std::uint16_t port):
         reinterpret_cast<struct sockaddr*>(&server_addr_),
         sizeof(server_addr_));
     if (R == -1) {
-        throw TCP2::Error("开启监听属性失败");
         this->close();
+        throw TCP2::Error("开启监听属性失败");
         return;
     }
 }
@@ -53,9 +53,8 @@ auto TCP2::Service::listen(int concurrency = 5) -> Conn
 {
     // 5. 开始监听 (最大等待队列长度默认为5)
     if (::listen(server_fd_, concurrency) == -1) {
-        throw TCP2::Error("服务器监听时发生错误");
         this->close();
-        return { };
+        throw TCP2::Error("服务器监听时发生错误");
     }
 
     // 6. 接受连接并返回一个用于通信的 Conn
@@ -67,9 +66,8 @@ auto TCP2::Service::listen(int concurrency = 5) -> Conn
         reinterpret_cast<struct sockaddr*>(&client_addr),
         &client_len);
     if (client_fd == -1) {
-        throw TCP2::Error("与客户端握手失败");
         this->close();
-        return { };
+        throw TCP2::Error("与客户端握手失败");
     }
     
     return Conn{client_fd, std::move(client_addr)};
@@ -86,29 +84,30 @@ void TCP2::Service::close()
 
 
 
-TCP2::Conn::Conn()
+TCP2::Conn::~Conn()
 {
-    delete this; // 这是未定义行为，但是我没有想到更好的办法来处理这个异常
+    this->close();
 }
 
 
 TCP2::Conn::Conn(fd_t client_fd, sockaddr_in&& client_addr):
     client_fd_{std::make_unique<fd_t>(client_fd)},
     client_addr{std::make_unique<sockaddr_in>(client_addr)}
+{ }
+
+
+auto TCP2::Conn::send(const char* data, const size_t size) const -> std::size_t
 {
-    memset(read_buffer, 0, READ_BUFFER_SIZE);
+    auto n = ::send(*client_fd_, data, size, MSG_NOSIGNAL);
+    if (n < 0) throw TCP2::Error("对端关闭");
+    
+    return static_cast<size_t>(n);
 }
 
 
-auto TCP2::Conn::write(const char* data, const size_t size) const -> std::size_t
+auto TCP2::Conn::send(std::vector<char>& data) const -> std::size_t
 {
-    return ::send(*client_fd_, data, size, 0);
-}
-
-
-auto TCP2::Conn::write(std::vector<char>& data) const -> std::size_t
-{
-    return this->write(data.data(), data.size());
+    return this->send(data.data(), data.size());
 }
 
 
@@ -125,13 +124,15 @@ auto TCP2::Conn::recv(char* container, const size_t size) -> std::size_t
 
 auto TCP2::Conn::recv(std::vector<char>& buf) -> std::size_t
 {
-    size_t n = buf.size() - 1;
-    if (n <= 0) {
+    if (buf.empty()) {
         throw TCP2::Error("用于接收数据的容器尺寸为0");
         return -1;
     }
 
-    return ::recv(*client_fd_, buf.data(), n, 0);
+    ssize_t n = ::recv(*client_fd_, buf.data(), buf.size() - 1, 0);
+    if (n >= 0) buf.resize(static_cast<size_t>(n));
+
+    return n;
 }
 
 
