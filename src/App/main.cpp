@@ -25,7 +25,7 @@ void _conn_handler(TCP::Conn&& conn)
 {
     // 获取进程编号
     auto thread_attr = std::this_thread::get_id();
-    unsigned int tid = std::hash<std::thread::id>{}(thread_attr);
+    long int tid = std::hash<std::thread::id>{}(thread_attr);
 
     try {
     // 设置日志及其文件夹路径
