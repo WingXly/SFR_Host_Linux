@@ -14,6 +14,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     src/Frame/syncTcp.cpp
     src/system.cpp
     src/App/log.cpp
+    src/Frame/myTcp.cpp
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
