@@ -93,6 +93,11 @@ namespace TCP
 
         public:
             // 语法糖：conn->recv(...) 等价于 conn.op.recv(...)
+
+            //  变量               类型
+            //   p      :    std::unique_ptr<A>
+            //  *P      :           A
+            // &(*p)    :           A*
             auto operator->()       -> Operation*       { return &(*op_); }
             auto operator->() const -> const Operation* { return &(*op_); }
         
@@ -116,7 +121,7 @@ namespace TCP
 
         public:
             ~Client() = default;
-            Client(const char* address_, std::uint16_t port_);
+            Client(const char* address, std::uint16_t port, asio::io_context& io);
 
         public:
             bool open(); // 关闭旧连接并重新连接。重新连接成功则返回true，否则返回false。
@@ -127,7 +132,7 @@ namespace TCP
             auto operator->() const -> const Operation* { return &(*op_); }
         
         private:
-            asio::io_context            io_;
+            asio::io_context&           io_;
             const std::string           address_;
             std::uint16_t               port_;
             std::unique_ptr<Operation>  op_;

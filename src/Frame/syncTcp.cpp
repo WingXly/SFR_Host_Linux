@@ -66,7 +66,7 @@ TCP::Server::Server(const char* address, std::uint16_t port):
 
 auto TCP::Server::listen() -> TCP::Conn
 {
-    return TCP::Conn(acceptor_.accept());
+    return TCP::Conn{acceptor_.accept()};
 }
 
 
@@ -78,10 +78,11 @@ TCP::Conn::Conn(tcp::socket socket_origin):
 /* ---------- 客户端 ----------*/
 
 
-TCP::Client::Client(const char* address, std::uint16_t port):
+TCP::Client::Client(const char* address, std::uint16_t port, asio::io_context& io):
     op_{std::make_unique<Operation>(io_)},
     address_{address ? address : ""},
-    port_{port}
+    port_{port},
+    io_{io}
 { }
 
 
