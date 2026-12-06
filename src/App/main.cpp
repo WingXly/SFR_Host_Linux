@@ -95,11 +95,11 @@ void _conn_handler(TCP::Conn&& conn)
 // 测试用例：AA 55 05 11 94 01 F4 75 0D
 int main_from_tcp()
 {
-    try {
     TCP::Server server("127.0.0.1", 8080);
     std::vector<std::jthread> connections;
     std::cout << "等待TCP连接..." << std::endl;
 
+    try {
     while(System::ok) {
         TCP::Conn conn = server.listen();
         std::cout << "TCP建链成功" << std::endl;
@@ -209,11 +209,17 @@ int main_from_usb()
 
     System::set_sigint_handler();
 
+    try {
+
     if (strcmp(argv[1], "tcp") == 0) {
         return Main::main_from_tcp();
     } else if (strcmp(argv[1], "usb") == 0) {
         return Main::main_from_usb();
     } else {
         std::cout << "未找到指定的方法" << std::endl;
+    }
+
+    } catch (const std::exception& e) {
+        std::cerr << "发生错误: " << e.what() << std::endl;
     }
 }
