@@ -5,9 +5,11 @@
 #include "log.hpp"
 
 #include <boost/asio/error.hpp>
+#include <boost/system/system_error.hpp>
 #include <iostream>
 #include <cstdint>
 #include <stdexcept>
+#include <string>
 #include <thread>
 #include <vector>
 #include <format>
@@ -50,31 +52,35 @@ void _conn_handler(TCP::Conn&& conn)
     while (System::ok) {
         // 接收
         TCP::IOData_t R = conn.op.recv(buf);
-        if (R.ec == error::eof) throw error::interrupted;
-        else if (R.ec)          throw boost::system::error_code(R.ec);
+        if (R.ec) throw boost::system::system_error(R.ec);
+        if (R.size == 0) throw std::runtime_error("TCP连接已结束或发生未知错误"); 
 
-        // 处理
-        if (R.size == 0) throw std::runtime_error("TCP连接已结束"); 
+        // 解析
+        parser.feed_all(buf.data(), R.size);
 
-        parser.feed_all(buf.data(), R.size);    // 解析
-        
-        R = conn.op.send("received", 8);        // 回显
-        if (R.ec == error::eof) throw error::interrupted;
-        else if (R.ec)          throw boost::system::error_code(R.ec);
+        // 回显
+        R = conn.op.send("received", 8);
+        if (R.ec) throw boost::system::system_error(R.ec);
     }
 
 
     
     } catch (const boost::system::system_error& e) {
         if (!System::ok && e.code() == error::interrupted) {
+            std::cerr << tid << "> 主动结束" << std::endl;
+            return;
+        } else if (e.code() == error::eof) {
+            std::cerr << tid << "> 连接结束: " << e.what() << std::endl;
             return;
         } else {
             std::cerr << tid << "> 接收数据时中断:" << e.what() << std::endl;
             return;
         }
+
     } catch (const Infomation::Error& e) {
         std::cerr << tid << "> " << e.what() << std::endl;
         return;
+
     } catch (const std::runtime_error& e) {
         std::cerr << tid << "> 接收数据时中断:" << e.what() << std::endl;
         return;
@@ -96,6 +102,7 @@ int main_from_tcp()
     while(System::ok) {
         TCP::Conn conn = server.listen();
         std::cout << "TCP建链成功" << std::endl;
+        
         connections.emplace_back(_conn_handler, std::move(conn));
     }
 
@@ -109,7 +116,12 @@ int main_from_tcp()
             std::cerr << "TCP错误: " << e.what() << '\n';
             return 1;
         }
+
+    } catch (const std::exception& e) {
+        std::cerr << "连接失败: " << e.what() << std::endl;
+        return 1;
     }
+
     return 0;
 }
 
@@ -153,9 +165,10 @@ int main_from_usb()
         ssize_t s = usb.read(buf, sizeof(buf));
 
         if (s == -1) {
-            if (errno == EINTR) continue;
-            log << "读取数据时异常" << std::endl;
-            throw std::runtime_error("读取数据时异常");
+            const int errno_bak = errno;
+            if (errno_bak == EINTR) continue;
+            log << "读取数据时异常: errno=" << errno_bak << std::endl;
+            throw std::runtime_error("读取数据时异常: errno=" + std::to_string(errno_bak));
         } else if (s == 0) {
             log << "串口连接已结束" << std::endl;
             throw std::runtime_error("串口连接已结束");
@@ -169,10 +182,17 @@ int main_from_usb()
     } catch (const Infomation::Error& e) {
         std::cerr << e.what() << std::endl;
         return 1;
+        
     } catch (const std::runtime_error& e) {
-        std::cerr << "USB串口异常: " << e.what() << '\n';
-        return 1;
+        if (!System::ok) {
+            std::cerr << "主动退出" << std::endl;
+            return 0;
+        } else {
+            std::cerr << "USB串口异常: " << e.what() << '\n';
+            return 1;
+        }
     }
+
     return 0;
 }
 
