@@ -1,7 +1,7 @@
 #pragma once
-#include <iostream>
 #include <vector>
 #include <memory>
+#include <stdexcept>
 // 核心 socket API (socket, bind, listen, accept, connect, send, recv)
 #include <sys/socket.h>
 // 包含 IP 地址结构体 (sockaddr_in, sockaddr_in6 等)
@@ -25,6 +25,26 @@ namespace TCP2
     class Service;
     class Conn;
 
+    /* ---------- 异常类型 ---------- */
+
+    class Error : std::runtime_error
+    {
+        public:
+        explicit Error(const std::string& msg):
+            std::runtime_error(msg)
+        { }              
+
+        Error(const std::string& msg, int code):
+            std::runtime_error(msg),
+            error_code_(code)
+        { }
+    
+        int code() const { return error_code_; }
+    
+        private:
+            int error_code_ = 0;
+    };
+
     /* ---------- 服务器 ---------- */
 
     class Service
@@ -47,7 +67,7 @@ namespace TCP2
             fd_t        server_fd_;
     };
 
-    /* ---------- 用于交流的连接 ---------- */
+    /* ---------- 用于通信的连接 ---------- */
 
     class Conn
     {

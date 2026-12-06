@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <memory>
 #include <netinet/in.h>
-#include <stdexcept>
 #include <sys/socket.h>
 #include <unistd.h>
 #include <vector>
@@ -19,7 +18,7 @@ TCP2::Service::Service(const char* address, std::uint16_t port):
     server_fd_ {socket(AF_INET, SOCK_STREAM, 0)} // 1. 创建服务端 Socket 套接字
 {
     if (server_fd_ == -1) {
-        throw std::runtime_error("服务端Socket套接字创建失败");
+        throw TCP2::Error("服务端Socket套接字创建失败");
         return;
     }
 
@@ -43,7 +42,7 @@ TCP2::Service::Service(const char* address, std::uint16_t port):
         reinterpret_cast<struct sockaddr*>(&server_addr_),
         sizeof(server_addr_));
     if (R == -1) {
-        throw std::runtime_error("开启监听属性失败");
+        throw TCP2::Error("开启监听属性失败");
         this->close();
         return;
     }
@@ -54,7 +53,7 @@ auto TCP2::Service::listen(int concurrency = 5) -> Conn
 {
     // 5. 开始监听 (最大等待队列长度默认为5)
     if (::listen(server_fd_, concurrency) == -1) {
-        throw std::runtime_error("服务器监听时发生错误");
+        throw TCP2::Error("服务器监听时发生错误");
         this->close();
         return { };
     }
@@ -68,7 +67,7 @@ auto TCP2::Service::listen(int concurrency = 5) -> Conn
         reinterpret_cast<struct sockaddr*>(&client_addr),
         &client_len);
     if (client_fd == -1) {
-        throw std::runtime_error("与客户端握手失败");
+        throw TCP2::Error("与客户端握手失败");
         this->close();
         return { };
     }
@@ -116,7 +115,7 @@ auto TCP2::Conn::write(std::vector<char>& data) const -> std::size_t
 auto TCP2::Conn::recv(char* container, const size_t size) -> std::size_t
 {
     if (size <= 0) {
-        throw std::runtime_error("用于接收数据的容器尺寸为0");
+        throw TCP2::Error("用于接收数据的容器尺寸为0");
         return -1;
     }
 
@@ -128,7 +127,7 @@ auto TCP2::Conn::recv(std::vector<char>& buf) -> std::size_t
 {
     size_t n = buf.size() - 1;
     if (n <= 0) {
-        throw std::runtime_error("用于接收数据的容器尺寸为0");
+        throw TCP2::Error("用于接收数据的容器尺寸为0");
         return -1;
     }
 
