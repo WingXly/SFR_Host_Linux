@@ -93,11 +93,11 @@ namespace TCP
 
         public:
             // 语法糖：conn->recv(...) 等价于 conn.op.recv(...)
-            auto operator->()       -> Operation*       { return &op; }
-            auto operator->() const -> const Operation* { return &op; }
+            auto operator->()       -> Operation*       { return &(*op_); }
+            auto operator->() const -> const Operation* { return &(*op_); }
         
         private:
-            Operation op;
+            std::unique_ptr<Operation> op_;
     };
 
 
@@ -123,13 +123,13 @@ namespace TCP
 
         public:
             // client->recv(...) 等价于 client.op.recv(...)
-            auto operator->()       -> Operation*       { return &op; }
-            auto operator->() const -> const Operation* { return &op; }
+            auto operator->()       -> Operation*       { return &(*op_); }
+            auto operator->() const -> const Operation* { return &(*op_); }
         
         private:
-            asio::io_context    io_;
-            const std::string   address_;
-            std::uint16_t       port_;
-            Operation           op;
+            asio::io_context            io_;
+            const std::string           address_;
+            std::uint16_t               port_;
+            std::unique_ptr<Operation>  op_;
     };
 }

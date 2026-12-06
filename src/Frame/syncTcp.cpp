@@ -71,7 +71,7 @@ auto TCP::Server::listen() -> TCP::Conn
 
 
 TCP::Conn::Conn(tcp::socket socket_origin):
-    op{std::move(socket_origin)}
+    op_{std::make_unique<Operation>(std::move(socket_origin))}
 { }
 
 
@@ -79,17 +79,17 @@ TCP::Conn::Conn(tcp::socket socket_origin):
 
 
 TCP::Client::Client(const char* address, std::uint16_t port):
-    op(io_),
-    address_(address ? address : ""),
-    port_(port)
+    op_{std::make_unique<Operation>(io_)},
+    address_{address ? address : ""},
+    port_{port}
 { }
 
 
 bool TCP::Client::open()
 {
-    op.close(); // 如果之前的 socket_ 还没关，先关掉它
+    op_->close(); // 如果之前的 socket_ 还没关，先关掉它
     boost::system::error_code ec;
-    ec = op.socket_->connect(
+    ec = op_->socket_->connect(
         tcp::endpoint(asio::ip::make_address(this->address_), this->port_),
         ec
     );
