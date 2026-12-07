@@ -1,11 +1,9 @@
 #include "Frame/devices.hpp"
 #include "processor.hpp"
-#include "Frame/syncTcp.hpp"
+#include "Frame/myTcp.hpp"
 #include "system.hpp"
 #include "log.hpp"
 
-#include <boost/asio/error.hpp>
-#include <boost/system/system_error.hpp>
 #include <iostream>
 #include <cstdint>
 #include <stdexcept>
@@ -17,11 +15,9 @@
 
 namespace Main {
 
-namespace error = boost::asio::error;
 
 
-
-void _conn_handler(TCP::Conn&& conn)
+void _conn_handler(TCP2::Conn&& conn)
 {
     // 获取进程编号
     auto thread_attr = std::this_thread::get_id();
@@ -52,36 +48,33 @@ void _conn_handler(TCP::Conn&& conn)
     std::vector<char> buf(1024, '\0');
     while (System::ok) {
         // 接收
-        std::size_t recv_size = conn->recv(buf);
+        std::size_t recv_size = conn.recv(buf);
         if (recv_size == 0) throw std::runtime_error("TCP连接已结束或发生未知错误"); 
 
         // 解析
         parser.feed_all(buf.data(), recv_size);
+        buf.resize(1024, '\0');
 
         // 回显
-        recv_size = conn->send("received", 8);
+        recv_size = conn.send("received", 8);
     }
 
 
 
-    } catch (const boost::system::system_error& e) {
-        if (!System::ok && e.code() == error::interrupted) {
-            std::cerr << tid << "> 主动结束" << std::endl;
-            return;
-        } else if (e.code() == error::eof) {
-            std::cerr << tid << "> 连接结束: " << e.what() << std::endl;
-            return;
-        } else {
-            std::cerr << tid << "> 接收数据时中断:" << e.what() << std::endl;
+    } catch (const TCP2::Error& e) {
+        if (!System::ok) {
+            std::cerr << "主动退出" << std::endl;
             return;
         }
+        std::cerr << tid << "> 通信错误: " << e.what() << std::endl;
+        return;
 
     } catch (const Infomation::Error& e) {
-        std::cerr << tid << "> " << e.what() << std::endl;
+        std::cerr << tid << "> 日志错误: " << e.what() << std::endl;
         return;
 
     } catch (const std::runtime_error& e) {
-        std::cerr << tid << "> 接收数据时中断:" << e.what() << std::endl;
+        std::cerr << tid << "> 接收数据时中断: " << e.what() << std::endl;
         return;
     }
 }
@@ -93,13 +86,13 @@ void _conn_handler(TCP::Conn&& conn)
 // 测试用例：AA 55 05 11 94 01 F4 75 0D
 int main_from_tcp()
 {
-    TCP::Server server("127.0.0.1", 8080);
+    TCP2::Service server(INADDR_ANY, 8080);
     std::vector<std::jthread> connections;
     std::cout << "等待TCP连接..." << std::endl;
 
     try {
     while(System::ok) {
-        TCP::Conn conn = server.listen();
+        TCP2::Conn conn = server.listen(5);
         std::cout << "TCP建链成功" << std::endl;
         
         connections.emplace_back(_conn_handler, std::move(conn));
@@ -107,9 +100,9 @@ int main_from_tcp()
 
 
 
-    } catch (const boost::system::system_error& e) {
-        if (!System::ok && e.code() == error::interrupted) {
-            std::cout << "手动退出" << std::endl;
+    } catch (const TCP2::Error& e) {
+        if (!System::ok) {
+            std::cerr << "主动退出" << std::endl;
             std::system("killall radar_host_linux"); // 不用异步 IO 就只能自杀
         } else {
             std::cerr << "TCP错误: " << e.what() << '\n';
