@@ -23,6 +23,7 @@ namespace TCP2
     typedef int fd_t;
 
     class Service;
+    class File;
     class Conn;
 
     /* ---------- 异常类型 ---------- */
@@ -45,12 +46,40 @@ namespace TCP2
             int error_code_ = 0;
     };
 
+    /* ---------- 文件RAII类 ---------- */
+
+    class File
+    {
+        public:
+            ~File() { this->reset(); }
+            explicit File(fd_t fd): fd_{fd} { }
+
+        public:
+            File(const File&)               = delete;
+            File& operator=(const File&)    = delete;
+            File(File&& origin): fd_{origin.fd_} { origin.fd_ = -1; }
+            File& operator=(File&&)         = delete;
+        
+        public:
+            auto operator->()       -> fd_t       { return this->get(); }
+            auto operator->() const -> const fd_t { return this->get(); }
+            auto operator*()        -> fd_t       { return this->get(); }
+            auto operator*() const  -> const fd_t { return this->get(); }
+
+        public:
+            fd_t get() const { return fd_; };
+            void reset() noexcept { if (fd_ != -1) {::close(fd_); fd_ = -1;} }
+
+        private:
+            fd_t fd_;
+    };
+
     /* ---------- 服务器 ---------- */
 
     class Service
     {
         public:
-            ~Service();
+            ~Service() = default;
             Service(in_addr_t INADDR, std::uint16_t port);
         
         public:
@@ -64,17 +93,18 @@ namespace TCP2
             void close();
 
         private:
-            fd_t        server_fd_;
+            File server_fd_;
     };
 
     /* ---------- 用于通信的连接 ---------- */
 
     class Conn
     {
-        #define READ_BUFFER_SIZE 1024
+        private:
+            static constexpr std::size_t READ_BUFFER_SIZE = 1024;
 
         public:
-            ~Conn();
+            ~Conn() = default;
             Conn(fd_t client_fd, sockaddr_in&& client_addr); // 由 Service::listen() 产生的连接
         
         public:
@@ -91,7 +121,7 @@ namespace TCP2
             void close();
 
         private:
-            std::unique_ptr<fd_t>           client_fd_;
+            File                            client_fd_;
             std::unique_ptr<sockaddr_in>    client_addr;
     };
 }

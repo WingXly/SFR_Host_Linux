@@ -8,16 +8,10 @@
 #include <vector>
 
 
-TCP2::Service::~Service()
-{
-    if (server_fd_ != -1) ::close(server_fd_);
-}
-
-
 TCP2::Service::Service(in_addr_t INADDR, std::uint16_t port):
     server_fd_ {socket(AF_INET, SOCK_STREAM, 0)} // 1. 创建服务端 Socket 套接字
 {
-    if (server_fd_ == -1) {
+    if (*server_fd_ == -1) {
         throw TCP2::Error("服务端Socket套接字创建失败");
         return;
     }
@@ -25,7 +19,7 @@ TCP2::Service::Service(in_addr_t INADDR, std::uint16_t port):
     // 2. 开启端口复用
     int opt = 1;
     setsockopt(
-        server_fd_,
+        *server_fd_,
         SOL_SOCKET, SO_REUSEADDR,
         &opt, sizeof(opt)
     );
@@ -38,7 +32,7 @@ TCP2::Service::Service(in_addr_t INADDR, std::uint16_t port):
 
     // 4. 开启监听属性
     int R = bind(
-        server_fd_, 
+        *server_fd_, 
         reinterpret_cast<struct sockaddr*>(&server_addr_),
         sizeof(server_addr_));
     if (R == -1) {
@@ -52,7 +46,7 @@ TCP2::Service::Service(in_addr_t INADDR, std::uint16_t port):
 auto TCP2::Service::listen(int concurrency = 5) -> Conn
 {
     // 5. 开始监听 (最大等待队列长度默认为5)
-    if (::listen(server_fd_, concurrency) == -1) {
+    if (::listen(*server_fd_, concurrency) == -1) {
         this->close();
         throw TCP2::Error("服务器监听时发生错误");
     }
@@ -62,7 +56,7 @@ auto TCP2::Service::listen(int concurrency = 5) -> Conn
     
     socklen_t client_len = sizeof(client_addr);
     int client_fd = accept(
-        server_fd_,
+        *server_fd_,
         reinterpret_cast<struct sockaddr*>(&client_addr),
         &client_len);
     if (client_fd == -1) {
@@ -76,22 +70,14 @@ auto TCP2::Service::listen(int concurrency = 5) -> Conn
 
 void TCP2::Service::close()
 {
-    if (this->server_fd_ != -1) {
-        ::close(server_fd_);
-        server_fd_ = -1;
-    }
+    this->server_fd_.reset();
 }
 
 
-
-TCP2::Conn::~Conn()
-{
-    this->close();
-}
 
 
 TCP2::Conn::Conn(fd_t client_fd, sockaddr_in&& client_addr):
-    client_fd_{std::make_unique<fd_t>(client_fd)},
+    client_fd_{client_fd},
     client_addr{std::make_unique<sockaddr_in>(client_addr)}
 { }
 
@@ -138,7 +124,5 @@ auto TCP2::Conn::recv(std::vector<char>& buf) -> std::size_t
 
 void TCP2::Conn::close()
 {
-    if (*client_fd_ == -1) return;
-    ::close(*client_fd_);
-    *client_fd_ = -1;
+    this->client_fd_.reset();
 }
