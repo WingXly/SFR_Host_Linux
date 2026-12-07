@@ -12,8 +12,8 @@ TCP2::Service::Service(in_addr_t INADDR, std::uint16_t port):
     server_fd_ {socket(AF_INET, SOCK_STREAM, 0)} // 1. 创建服务端 Socket 套接字
 {
     if (*server_fd_ == -1) {
-        throw TCP2::Error("服务端Socket套接字创建失败");
-        return;
+        const int errno_bak = errno;
+        throw TCP2::Error("服务端Socket套接字创建失败", errno_bak);
     }
 
     // 2. 开启端口复用
@@ -36,9 +36,9 @@ TCP2::Service::Service(in_addr_t INADDR, std::uint16_t port):
         reinterpret_cast<struct sockaddr*>(&server_addr_),
         sizeof(server_addr_));
     if (R == -1) {
+        const int errno_bak = errno;
         this->close();
-        throw TCP2::Error("开启监听属性失败");
-        return;
+        throw TCP2::Error("开启监听属性失败", errno_bak);
     }
 }
 
@@ -47,8 +47,9 @@ auto TCP2::Service::listen(int concurrency = 5) -> Conn
 {
     // 5. 开始监听 (最大等待队列长度默认为5)
     if (::listen(*server_fd_, concurrency) == -1) {
+        const int errno_bak = errno;
         this->close();
-        throw TCP2::Error("服务器监听时发生错误");
+        throw TCP2::Error("服务器监听时发生错误", errno_bak);
     }
 
     // 6. 接受连接并返回一个用于通信的 Conn
@@ -60,8 +61,9 @@ auto TCP2::Service::listen(int concurrency = 5) -> Conn
         reinterpret_cast<struct sockaddr*>(&client_addr),
         &client_len);
     if (client_fd == -1) {
+        const int errno_bak = errno;
         this->close();
-        throw TCP2::Error("与客户端握手失败");
+        throw TCP2::Error("与客户端握手失败或手动退出", errno_bak);
     }
     
     return Conn{client_fd};
@@ -84,7 +86,10 @@ TCP2::Conn::Conn(fd_t client_fd):
 auto TCP2::Conn::send(const char* data, const size_t size) const -> std::size_t
 {
     auto n = ::send(*client_fd_, data, size, MSG_NOSIGNAL);
-    if (n < 0) throw TCP2::Error("对端关闭");
+    if (n < 0) {
+        const int errno_bak = errno;
+        throw TCP2::Error("对端关闭", errno_bak);
+    }
     
     return static_cast<size_t>(n);
 }
@@ -99,8 +104,8 @@ auto TCP2::Conn::send(std::vector<char>& data) const -> std::size_t
 auto TCP2::Conn::recv(char* container, const size_t size) -> std::size_t
 {
     if (size <= 0) {
-        throw TCP2::Error("用于接收数据的容器尺寸为0");
-        return -1;
+        const int errno_bak = errno;
+        throw TCP2::Error("用于接收数据的容器尺寸为0", errno_bak);
     }
 
     return ::recv(*client_fd_, container, size, 0);
@@ -110,8 +115,8 @@ auto TCP2::Conn::recv(char* container, const size_t size) -> std::size_t
 auto TCP2::Conn::recv(std::vector<char>& buf) -> std::size_t
 {
     if (buf.empty()) {
-        throw TCP2::Error("用于接收数据的容器尺寸为0");
-        return -1;
+        const int errno_bak = errno;
+        throw TCP2::Error("用于接收数据的容器尺寸为0", errno_bak);
     }
 
     ssize_t n = ::recv(*client_fd_, buf.data(), buf.size() - 1, 0);
