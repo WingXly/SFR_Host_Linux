@@ -25,7 +25,7 @@ TCP2::Service::Service(in_addr_t INADDR, std::uint16_t port):
     );
 
     // 3. 设置监听地址
-    sockaddr_in server_addr_;
+    sockaddr_in server_addr_ = {};
     server_addr_.sin_family         =   AF_INET;
     server_addr_.sin_port           =   ::htons(port);
     server_addr_.sin_addr.s_addr    =   INADDR;
@@ -52,9 +52,9 @@ auto TCP2::Service::listen(int concurrency = 5) -> Conn
     }
 
     // 6. 接受连接并返回一个用于通信的 Conn
-    sockaddr_in client_addr{};
-    
+    sockaddr_in client_addr = {};
     socklen_t client_len = sizeof(client_addr);
+
     int client_fd = accept(
         *server_fd_,
         reinterpret_cast<struct sockaddr*>(&client_addr),
@@ -64,7 +64,7 @@ auto TCP2::Service::listen(int concurrency = 5) -> Conn
         throw TCP2::Error("与客户端握手失败");
     }
     
-    return Conn{client_fd, std::move(client_addr)};
+    return Conn{client_fd};
 }
 
 
@@ -76,9 +76,8 @@ void TCP2::Service::close()
 
 
 
-TCP2::Conn::Conn(fd_t client_fd, sockaddr_in&& client_addr):
-    client_fd_{client_fd},
-    client_addr{std::make_unique<sockaddr_in>(client_addr)}
+TCP2::Conn::Conn(fd_t client_fd):
+    client_fd_{client_fd}
 { }
 
 

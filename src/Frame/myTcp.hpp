@@ -105,7 +105,7 @@ namespace TCP2
 
         public:
             ~Conn() = default;
-            Conn(fd_t client_fd, sockaddr_in&& client_addr); // 由 Service::listen() 产生的连接
+            Conn(fd_t client_fd); // 由 Service::listen() 产生的连接
         
         public:
             Conn(const Conn&)               = delete;
@@ -121,7 +121,6 @@ namespace TCP2
             void close();
 
         private:
-            File                            client_fd_;
-            std::unique_ptr<sockaddr_in>    client_addr;
+            File client_fd_;
     };
 }
