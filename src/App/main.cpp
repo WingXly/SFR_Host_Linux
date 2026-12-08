@@ -17,8 +17,14 @@ namespace Main {
 
 
 
-void _conn_handler(TCP2::Conn&& conn)
+void _conn_handler(std::stop_token stoken, TCP2::Conn&& conn)
 {
+    // 设置 stop_token 回调函数
+    std::stop_callback cb(stoken, [&]() {
+        std::cout << "[回调触发] 正在 shutdown conn_socket 以唤醒 recv...\n";
+        conn.shutdown();
+    });
+
     // 获取进程编号
     auto thread_attr = std::this_thread::get_id();
     long int tid = std::hash<std::thread::id>{}(thread_attr);
@@ -94,20 +100,21 @@ int main_from_tcp()
             std::cout << "TCP建链成功" << std::endl;
             
             connections.emplace_back(_conn_handler, std::move(conn));
+            std::jthread();
         }
 
     } catch (const TCP2::Error& e) {
         if (!System::ok) {
             std::cerr << "主动退出" << std::endl;
-            std::system("killall radar_host_linux"); // 不用异步 IO 就只能自杀
+            return 1;
         } else {
             std::cerr << "TCP错误: " << e.what() << '\n';
-            std::system("killall radar_host_linux"); // 不用异步 IO 就只能自杀
+            return 1;
         }
 
     } catch (const std::exception& e) {
         std::cerr << "连接失败: " << e.what() << std::endl;
-        std::system("killall radar_host_linux"); // 不用异步 IO 就只能自杀
+        return 1;
     }
 
     return 0;

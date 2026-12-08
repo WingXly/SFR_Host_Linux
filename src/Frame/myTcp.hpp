@@ -1,7 +1,7 @@
 #pragma once
 #include <vector>
-#include <memory>
 #include <stdexcept>
+#include <iostream>
 // 核心 socket API (socket, bind, listen, accept, connect, send, recv)
 #include <sys/socket.h>
 // 包含 IP 地址结构体 (sockaddr_in, sockaddr_in6 等)
@@ -59,16 +59,15 @@ namespace TCP2
             File& operator=(const File&)    = delete;
             File(File&& origin): fd_{origin.fd_} { origin.fd_ = -1; }
             File& operator=(File&&)         = delete;
-        
+
         public:
-            auto operator->()       -> fd_t       { return this->get(); }
-            auto operator->() const -> const fd_t { return this->get(); }
             auto operator*()        -> fd_t       { return this->get(); }
             auto operator*() const  -> const fd_t { return this->get(); }
 
         public:
             fd_t get() const { return fd_; };
-            void reset() noexcept { if (fd_ != -1) {::close(fd_); fd_ = -1;} }
+            void shutdown() { ::shutdown(fd_, SHUT_RDWR); }
+            void reset() noexcept { if (fd_ != -1) { shutdown(); ::close(fd_); fd_ = -1;} }
 
         private:
             fd_t fd_;
@@ -80,7 +79,7 @@ namespace TCP2
     {
         public:
             ~Service() = default;
-            Service(in_addr_t INADDR, std::uint16_t port);
+            Service(in_addr_t INADDR, uint16_t port);
         
         public:
             Service(const Service&)             = delete;
@@ -90,6 +89,7 @@ namespace TCP2
         
         public:
             auto listen(int concurrency) -> Conn;
+            void shutdown();
             void close();
 
         private:
@@ -106,18 +106,19 @@ namespace TCP2
         public:
             ~Conn() = default;
             Conn(fd_t client_fd); // 由 Service::listen() 产生的连接
-        
+
         public:
             Conn(const Conn&)               = delete;
             Conn& operator=(const Conn&)    = delete;
             Conn(Conn&&)                    = default; // 保留移动构造
             Conn& operator=(Conn&&)         = delete;
-        
+
         public:
             auto send(const char* data, const size_t size) const -> std::size_t;
             auto send(std::vector<char>& data) const -> std::size_t;
             auto recv(char* container, const size_t size) -> std::size_t;
             auto recv(std::vector<char>& buf) -> std::size_t;
+            void shutdown();
             void close();
 
         private:

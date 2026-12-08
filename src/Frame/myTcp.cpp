@@ -1,14 +1,13 @@
 #include "myTcp.hpp"
 #include <asm-generic/socket.h>
 #include <cstddef>
-#include <memory>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #include <vector>
 
 
-TCP2::Service::Service(in_addr_t INADDR, std::uint16_t port):
+TCP2::Service::Service(in_addr_t INADDR, uint16_t port):
     server_fd_ {socket(AF_INET, SOCK_STREAM, 0)} // 1. 创建服务端 Socket 套接字
 {
     if (*server_fd_ == -1) {
@@ -70,6 +69,12 @@ auto TCP2::Service::listen(int concurrency = 5) -> Conn
 }
 
 
+void TCP2::Service::shutdown()
+{
+    server_fd_.shutdown();
+}
+
+
 void TCP2::Service::close()
 {
     this->server_fd_.reset();
@@ -108,7 +113,13 @@ auto TCP2::Conn::recv(char* container, const size_t size) -> std::size_t
         throw TCP2::Error("用于接收数据的容器尺寸为0", errno_bak);
     }
 
-    return ::recv(*client_fd_, container, size, 0);
+    ssize_t n = ::recv(*client_fd_, container, size, 0);
+    if (n < 0) {
+        const int errno_bak = errno;
+        throw TCP2::Error("接收数据时发生错误", errno_bak);
+    }
+
+    return n;
 }
 
 
@@ -120,9 +131,19 @@ auto TCP2::Conn::recv(std::vector<char>& buf) -> std::size_t
     }
 
     ssize_t n = ::recv(*client_fd_, buf.data(), buf.size() - 1, 0);
-    if (n >= 0) buf.resize(static_cast<size_t>(n));
+    if (n < 0) {
+        const int errno_bak = errno;
+        throw TCP2::Error("接收数据时发生错误", errno_bak);
+    }
 
+    buf.resize(static_cast<size_t>(n));
     return n;
+}
+
+
+void TCP2::Conn::shutdown()
+{
+    this->client_fd_.shutdown();
 }
 
 
