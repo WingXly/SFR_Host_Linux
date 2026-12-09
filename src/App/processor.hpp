@@ -2,6 +2,7 @@
 #include <functional>
 #include <vector>
 #include <cstdint>
+#include <span>
 
 namespace DataIO
 {
@@ -35,15 +36,14 @@ namespace DataIO
             bool feed(uint8_t data);
 
         public:
-            int feed_all(uint8_t* data, size_t size);
-            int feed_all(char* data, size_t size);
+            size_t feed_all(const std::span<std::uint8_t> data, size_t size);
             void reset() noexcept;  
 
         private:
             parser_state_t   m_state            = HEAD1;
             uint8_t          m_expected_len     = 0;
             uint8_t          XOR                = 0;
-            vector           m_payloads         = {};
+            vector           m_payloads;
             callback_t       handler_;
     };
 

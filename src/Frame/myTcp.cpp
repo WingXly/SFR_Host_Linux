@@ -123,24 +123,6 @@ auto TCP2::Conn::recv(char* container, const size_t size) -> std::size_t
 }
 
 
-auto TCP2::Conn::recv(std::vector<char>& buf) -> std::size_t
-{
-    if (buf.empty()) {
-        const int errno_bak = errno;
-        throw TCP2::Error("用于接收数据的容器尺寸为0", errno_bak);
-    }
-
-    ssize_t n = ::recv(*client_fd_, buf.data(), buf.size() - 1, 0);
-    if (n < 0) {
-        const int errno_bak = errno;
-        throw TCP2::Error("接收数据时发生错误", errno_bak);
-    }
-
-    buf.resize(static_cast<size_t>(n));
-    return n;
-}
-
-
 void TCP2::Conn::shutdown()
 {
     this->client_fd_.shutdown();

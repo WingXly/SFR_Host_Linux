@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <span>
 #include <stdexcept>
 #include <iostream>
 // 核心 socket API (socket, bind, listen, accept, connect, send, recv)
@@ -117,7 +118,6 @@ namespace TCP2
             auto send(const char* data, const size_t size) const -> std::size_t;
             auto send(std::vector<char>& data) const -> std::size_t;
             auto recv(char* container, const size_t size) -> std::size_t;
-            auto recv(std::vector<char>& buf) -> std::size_t;
             void shutdown();
             void close();
 

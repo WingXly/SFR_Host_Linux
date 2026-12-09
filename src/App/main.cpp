@@ -12,8 +12,10 @@
 #include <vector>
 #include <format>
 #include <cstdlib>
+#include <span>
 
 namespace Main {
+
 
 
 
@@ -21,7 +23,6 @@ void _conn_handler(std::stop_token stoken, TCP2::Conn&& conn)
 {
     // 设置 stop_token 回调函数
     std::stop_callback cb(stoken, [&]() {
-        std::cout << "[回调触发] 正在 shutdown conn_socket 以唤醒 recv...\n";
         conn.shutdown();
     });
 
@@ -51,15 +52,17 @@ void _conn_handler(std::stop_token stoken, TCP2::Conn&& conn)
         }};
 
         // 线程主要任务
-        std::vector<char> buf(1024, '\0');
+        std::array<std::uint8_t, 1024> buf;
         while (System::ok) {
             // 接收
-            std::size_t recv_size = conn.recv(buf);
+            std::size_t recv_size = conn.recv(
+                reinterpret_cast<char*>(buf.data()),
+                buf.size()
+            );
             if (recv_size == 0) throw std::runtime_error("TCP连接已结束或发生未知错误"); 
 
             // 解析
-            parser.feed_all(buf.data(), recv_size);
-            buf.resize(1024, '\0');
+            parser.feed_all(buf, recv_size);
 
             // 回显
             recv_size = conn.send("received", 8);

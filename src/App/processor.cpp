@@ -9,7 +9,8 @@
 
 
 DataIO::Parser::Parser(callback_t callback):
-    handler_{callback}
+    handler_{callback},
+    m_payloads(256, 0)
 { }
 
 
@@ -60,14 +61,14 @@ bool DataIO::Parser::feed(uint8_t data)
 }
 
 
-int DataIO::Parser::feed_all(uint8_t* data, size_t size)
+size_t DataIO::Parser::feed_all(const std::span<std::uint8_t> data, size_t size)
 {
     if (size <= 0) return -1;
-    int frame_count = 0;
+    size_t frame_count = 0;
 
     for (int i = 0; i < size; i++) {
         if (feed(data[i])) {
-            vector frame = {};
+            vector frame(256, 0);
             frame.swap(m_payloads);
             this->reset();
             handler_(frame);
@@ -75,12 +76,6 @@ int DataIO::Parser::feed_all(uint8_t* data, size_t size)
         }
     }
     return frame_count;
-}
-
-
-int DataIO::Parser::feed_all(char* data, size_t size)
-{
-    return feed_all(reinterpret_cast<uint8_t*>(data), size);
 }
 
 
