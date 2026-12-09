@@ -107,6 +107,7 @@ void _conn_handler(std::stop_token stoken,
         } else {
             std::cerr << tid << "> 通信错误: " << e.what() << std::endl;
         }
+        
     } catch (const Infomation::Error& e) {
         std::cerr << tid << "> 日志错误: " << e.what() << std::endl;
 
