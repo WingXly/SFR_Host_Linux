@@ -103,7 +103,6 @@ int main_from_tcp()
             std::cout << "TCP建链成功" << std::endl;
             
             connections.emplace_back(_conn_handler, std::move(conn));
-            std::jthread();
         }
 
     } catch (const TCP2::Error& e) {
