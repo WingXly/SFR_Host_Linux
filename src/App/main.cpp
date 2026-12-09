@@ -24,12 +24,13 @@ namespace Main {
 struct Measurement {
     uint16_t angle;
     uint16_t dist;  
+    bool     updated;
 };
 
 
 struct ThreadContainer {
-    std::jthread self;
-    std::shared_ptr<std::atomic<bool>> join_request;
+    std::jthread                        self;
+    std::shared_ptr<std::atomic<bool>>  join_request;
 };
 
 
@@ -64,6 +65,7 @@ void _conn_handler(std::stop_token stoken,
             if (payload.size() == 4) {
                 R.angle = DataIO::make_bigEndian_data(payload[0], payload[1]);
                 R.dist  = DataIO::make_bigEndian_data(payload[2], payload[3]);
+                R.updated = true;
                 std::cout << tid << "> 第" << ++frame_count << "帧: " << std::endl;
                 std::cout << "angle: " << R.angle << std::endl;
                 std::cout << "dist: "  << R.dist  << std::endl;
@@ -79,13 +81,20 @@ void _conn_handler(std::stop_token stoken,
                 reinterpret_cast<char*>(buf.data()),
                 buf.size()
             );
-            if (recv_size == 0) throw std::runtime_error("对端关闭"); 
+            if (recv_size == 0) throw std::runtime_error("连接已结束"); 
 
             // 解析
             parser.feed_all(buf, recv_size);
 
             // 回显
-            std::string sendData = std::to_string(R.angle) + "," + std::to_string(R.dist);
+            std::string sendData;
+            if (R.updated) {
+                sendData = std::to_string(R.angle) + "," + std::to_string(R.dist);
+                R.updated = false;
+            } else {
+                std::string sendData = "received";
+            }
+
             recv_size = conn.send(
                 sendData.c_str(),
                 sendData.size()
@@ -115,18 +124,21 @@ void _conn_handler(std::stop_token stoken,
 int main_from_tcp()
 {
     TCP2::Service server(INADDR_ANY, 8080);
-    std::vector<Main::ThreadContainer> connections;
+    std::vector<Main::ThreadContainer> connections = {};
     std::cout << "等待TCP连接..." << std::endl;
 
     try {
         while(System::ok) {
-            std::erase_if(connections,[](Main::ThreadContainer& t) {
+            // 抹去无用线程
+            std::erase_if(connections, [](Main::ThreadContainer& t) {
                 return t.join_request->load();
             });
 
+            // 监听
             TCP2::Conn conn = server.listen(5);
             std::cout << "TCP建链成功" << std::endl;
             
+            // 创建线程
             auto JR = std::make_shared<std::atomic<bool>>(false);
             connections.emplace_back(ThreadContainer{
                 std::jthread(_conn_handler, std::move(conn), JR),
@@ -233,14 +245,13 @@ int main_from_usb()
     System::set_sigint_handler();
 
     try {
-
-    if (strcmp(argv[1], "tcp") == 0) {
-        return Main::main_from_tcp();
-    } else if (strcmp(argv[1], "usb") == 0) {
-        return Main::main_from_usb();
-    } else {
-        std::cout << "未找到指定的方法" << std::endl;
-    }
+        if (strcmp(argv[1], "tcp") == 0) {
+            return Main::main_from_tcp();
+        } else if (strcmp(argv[1], "usb") == 0) {
+            return Main::main_from_usb();
+        } else {
+            std::cout << "未找到指定的方法" << std::endl;
+        }
 
     } catch (const std::exception& e) {
         std::cerr << "发生错误: " << e.what() << std::endl;
