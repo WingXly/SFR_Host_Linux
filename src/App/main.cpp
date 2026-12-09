@@ -20,10 +20,18 @@ namespace Main {
 
 
 
+    
 struct Measurement {
     uint16_t angle;
     uint16_t dist;  
 };
+
+
+struct ThreadContainer {
+    std::jthread self;
+    std::shared_ptr<std::atomic<bool>> join_request;
+};
+
 
 
 
@@ -80,16 +88,16 @@ void _conn_handler(std::stop_token stoken,
             std::string sendData = std::to_string(R.angle) + "," + std::to_string(R.dist);
             recv_size = conn.send(
                 sendData.c_str(),
-                sizeof(sendData)
+                sendData.size()
             );
         }
 
     } catch (const TCP2::Error& e) {
         if (!System::ok) {
             std::cerr << "主动退出" << std::endl;
+        } else {
+            std::cerr << tid << "> 通信错误: " << e.what() << std::endl;
         }
-        std::cerr << tid << "> 通信错误: " << e.what() << std::endl;
-
     } catch (const Infomation::Error& e) {
         std::cerr << tid << "> 日志错误: " << e.what() << std::endl;
 
@@ -103,24 +111,16 @@ void _conn_handler(std::stop_token stoken,
 
 
 
-struct Thread {
-    std::jthread self;
-    std::shared_ptr<std::atomic<bool>> join_request;
-};
-
-
-
-
 // 测试用例：AA 55 05 11 94 01 F4 75 0D
 int main_from_tcp()
 {
     TCP2::Service server(INADDR_ANY, 8080);
-    std::vector<Main::Thread> connections;
+    std::vector<Main::ThreadContainer> connections;
     std::cout << "等待TCP连接..." << std::endl;
 
     try {
         while(System::ok) {
-            std::erase_if(connections,[](Main::Thread& t) {
+            std::erase_if(connections,[](Main::ThreadContainer& t) {
                 return t.join_request->load();
             });
 
@@ -128,7 +128,7 @@ int main_from_tcp()
             std::cout << "TCP建链成功" << std::endl;
             
             auto JR = std::make_shared<std::atomic<bool>>(false);
-            connections.emplace_back(Thread{
+            connections.emplace_back(ThreadContainer{
                 std::jthread(_conn_handler, std::move(conn), JR),
                 JR
             });
