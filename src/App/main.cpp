@@ -4,8 +4,10 @@
 #include "system.hpp"
 #include "log.hpp"
 
+#include <atomic>
 #include <iostream>
 #include <cstdint>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -18,17 +20,26 @@ namespace Main {
 
 
 
+struct Measurement {
+    uint16_t angle;
+    uint16_t dist;  
+};
 
-void _conn_handler(std::stop_token stoken, TCP2::Conn&& conn)
+
+
+void _conn_handler(std::stop_token stoken,
+                   TCP2::Conn&& conn,
+                   std::shared_ptr<std::atomic<bool>> join_request)
 {
     // 设置 stop_token 回调函数
     std::stop_callback cb(stoken, [&]() {
         conn.shutdown();
+        *join_request = true;
     });
 
     // 获取进程编号
     auto thread_attr = std::this_thread::get_id();
-    long int tid = std::hash<std::thread::id>{}(thread_attr);
+    unsigned long tid = std::hash<std::thread::id>{}(thread_attr);
 
     try {
         // 设置日志及其文件夹路径
@@ -38,16 +49,17 @@ void _conn_handler(std::stop_token stoken, TCP2::Conn&& conn)
 
         // 配置解析器与解析函数
         unsigned int frame_count = 0;
+        Measurement R = {};
         DataIO::Parser parser {[&](const std::vector<uint8_t>& payload)
         {
             // 数据包
             if (payload.size() == 4) {
-                float angle = DataIO::make_bigEndian_data(payload[0], payload[1]);
-                float dist  = DataIO::make_bigEndian_data(payload[2], payload[3]);
+                R.angle = DataIO::make_bigEndian_data(payload[0], payload[1]);
+                R.dist  = DataIO::make_bigEndian_data(payload[2], payload[3]);
                 std::cout << tid << "> 第" << ++frame_count << "帧: " << std::endl;
-                std::cout << "angle: " << angle << std::endl;
-                std::cout << "dist: "  << dist  << std::endl;
-                log << std::format("{}: {}$ {}, {}", tid, frame_count, angle, dist) << std::endl;
+                std::cout << "angle: " << R.angle << std::endl;
+                std::cout << "dist: "  << R.dist  << std::endl;
+                log << std::format("{}: {}$ {}, {}", tid, frame_count, R.angle, R.dist) << std::endl;
             }
         }};
 
@@ -59,33 +71,42 @@ void _conn_handler(std::stop_token stoken, TCP2::Conn&& conn)
                 reinterpret_cast<char*>(buf.data()),
                 buf.size()
             );
-            if (recv_size == 0) throw std::runtime_error("TCP连接已结束或发生未知错误"); 
+            if (recv_size == 0) throw std::runtime_error("对端关闭"); 
 
             // 解析
             parser.feed_all(buf, recv_size);
 
             // 回显
-            recv_size = conn.send("received", 8);
+            std::string sendData = std::to_string(R.angle) + "," + std::to_string(R.dist);
+            recv_size = conn.send(
+                sendData.c_str(),
+                sizeof(sendData)
+            );
         }
 
     } catch (const TCP2::Error& e) {
         if (!System::ok) {
             std::cerr << "主动退出" << std::endl;
-            return;
         }
         std::cerr << tid << "> 通信错误: " << e.what() << std::endl;
-        return;
 
     } catch (const Infomation::Error& e) {
         std::cerr << tid << "> 日志错误: " << e.what() << std::endl;
-        return;
 
     } catch (const std::runtime_error& e) {
         std::cerr << tid << "> 接收数据时中断: " << e.what() << std::endl;
-        return;
     }
+
+    *join_request = true;
 }
 
+
+
+
+struct Thread {
+    std::jthread self;
+    std::shared_ptr<std::atomic<bool>> join_request;
+};
 
 
 
@@ -94,15 +115,23 @@ void _conn_handler(std::stop_token stoken, TCP2::Conn&& conn)
 int main_from_tcp()
 {
     TCP2::Service server(INADDR_ANY, 8080);
-    std::vector<std::jthread> connections;
+    std::vector<Main::Thread> connections;
     std::cout << "等待TCP连接..." << std::endl;
 
     try {
         while(System::ok) {
+            std::erase_if(connections,[](Main::Thread& t) {
+                return t.join_request->load();
+            });
+
             TCP2::Conn conn = server.listen(5);
             std::cout << "TCP建链成功" << std::endl;
             
-            connections.emplace_back(_conn_handler, std::move(conn));
+            auto JR = std::make_shared<std::atomic<bool>>(false);
+            connections.emplace_back(Thread{
+                std::jthread(_conn_handler, std::move(conn), JR),
+                JR
+            });
         }
 
     } catch (const TCP2::Error& e) {
