@@ -58,11 +58,12 @@ void _conn_handler(std::stop_token stoken,
         
         // 配置解析器与解析函数
         unsigned int frame_count = 0;
-        Measurement R = {};
         DataIO::Parser parser {[&](const std::vector<uint8_t>& payload)
         {
             // 数据包
             if (payload.size() == 4) {
+                Measurement R = {};
+                // 制作数据
                 R.angle = DataIO::make_bigEndian_data(payload[0], payload[1]);
                 R.dist  = DataIO::make_bigEndian_data(payload[2], payload[3]);
                 R.updated = true;
@@ -70,6 +71,18 @@ void _conn_handler(std::stop_token stoken,
                 std::cout << "angle: " << R.angle << std::endl;
                 std::cout << "dist: "  << R.dist  << std::endl;
                 log << std::format("{}: {}$ {}, {}", tid, frame_count, R.angle, R.dist) << std::endl;
+                // 回显
+                std::string sendData;
+                if (R.updated) {
+                    sendData = std::to_string(R.angle) + "," + std::to_string(R.dist);
+                    R.updated = false;
+                } else {
+                    sendData = "received";
+                }
+                conn.send(
+                    sendData.c_str(),
+                    sendData.size()
+                );
             }
         }};
 
@@ -77,28 +90,14 @@ void _conn_handler(std::stop_token stoken,
         std::array<std::uint8_t, 1024> buf;
         while (System::ok) {
             // 接收
-            std::size_t recv_size = conn.recv(
+            std::size_t recv_size = conn.generate(
                 reinterpret_cast<char*>(buf.data()),
                 buf.size()
             );
             if (recv_size == 0) throw std::runtime_error("连接已结束"); 
 
-            // 解析
+            // 处理
             parser.feed_all(buf, recv_size);
-
-            // 回显
-            std::string sendData;
-            if (R.updated) {
-                sendData = std::to_string(R.angle) + "," + std::to_string(R.dist);
-                R.updated = false;
-            } else {
-                std::string sendData = "received";
-            }
-
-            recv_size = conn.send(
-                sendData.c_str(),
-                sendData.size()
-            );
         }
 
     } catch (const DataIO::Error& e) {
@@ -150,7 +149,7 @@ int main_from_tcp()
     } catch (const DataIO::Error& e) {
         if (!System::ok) {
             std::cerr << "主动退出" << std::endl;
-            return 1;
+            return 0;
         } else {
             std::cerr << "TCP错误: " << e.what() << '\n';
             return 1;
@@ -256,5 +255,6 @@ int main_from_usb()
 
     } catch (const std::exception& e) {
         std::cerr << "发生错误: " << e.what() << std::endl;
+        return 1;
     }
 }
