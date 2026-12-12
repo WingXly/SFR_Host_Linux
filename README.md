@@ -21,15 +21,15 @@ US/
 ├── CMakeLists.txt
 ├── LICENSE
 └── src/
-    ├── system.hpp/.cpp        # SIGINT 处理与全局退出标志
+    ├── system.*               # SIGINT 处理与全局退出标志
     ├── Abc/data_source.hpp    # 数据源接口（可选tcp / usb 两种来源）
     ├── App/
     │   ├── main.cpp           # 入口：tcp / usb 两种模式
     │   ├── processor.*        # 帧解析状态机、大端取值
     │   └── log.*              # 日志目录与日志文件创建
     └── Frame/
-        ├── DataIO::Devices.*          # 串口封装（termios）
-        └── syncTcp.*          # TCP 服务端 / 连接 / 同步收发（Boost.Asio）
+        ├── devices.*          # 串口封装（termios）
+        └── myTcp.*            # TCP 服务端 / 连接 / 同步收发（Boost.Asio）
 ```
 
 ## 通信协议

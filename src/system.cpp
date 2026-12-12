@@ -1,19 +1,18 @@
 #include "system.hpp"
 
-
 volatile sig_atomic_t System::ok = 1;
+
 
 void System::sigint_handler(int sig)
 {
-    // 仅仅修改标志位，千万不要在这里做 printf 等复杂操作！
     ok = 0; 
 }
 
 
 void System::set_sigint_handler()
 {
-    struct sigaction sa;
-    memset(&sa, 0, sizeof(sa)); // 1. 清空整个结构体
+    struct sigaction sa = {};
+    memset(&sa, 0, sizeof(sa));
 
     // 2. 绑定处理函数
     sa.sa_handler = System::sigint_handler;
@@ -22,10 +21,9 @@ void System::set_sigint_handler()
     sigemptyset(&sa.sa_mask);
 
     // 4. 设置标志位
-    // 这里故意不设 SA_RESTART，让 read() 被信号打断并返回 EINTR
     sa.sa_flags = 0; 
 
-    // 5. 正式注册信号
+    // 5. 注册信号
     if (sigaction(SIGINT, &sa, NULL) == -1) {
         perror("sigaction");
         return;

@@ -8,7 +8,6 @@
 
 namespace System
 {
-    // 全局标志位（注意：必须是 volatile sig_atomic_t 类型）
     extern volatile sig_atomic_t ok;
 
     // 回调函数
