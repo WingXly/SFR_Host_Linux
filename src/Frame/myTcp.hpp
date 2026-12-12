@@ -73,7 +73,7 @@ namespace DataIO::TCP2
             bool alive() override;
             void shutdown();
             void close() override;
-            size_t generate(char* container, const size_t size) override;
+            size_t generate(std::span<char> container) override;
 
         private:
             DataIO::File client_fd_;

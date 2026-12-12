@@ -18,7 +18,7 @@ namespace DataIO
         public: virtual ~ISource() = default;
 
         public: virtual bool alive() = 0;
-        public: virtual auto generate(char* container, const size_t size) -> size_t = 0;
+        public: virtual auto generate(std::span<char> container) -> size_t = 0;
         public: virtual void close() = 0;
     };
 

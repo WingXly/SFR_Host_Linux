@@ -70,9 +70,9 @@ auto Serial::alive() -> bool
 }
 
 
-size_t Serial::generate(char* container, const size_t size)
+size_t Serial::generate(std::span<char> container)
 {
-    ssize_t S = ::read(*fd_, container, size);
+    ssize_t S = ::read(*fd_, container.data(), container.size());
     if (S == -1) {
         throw std::runtime_error("接收消息时发生错误");
     } else {

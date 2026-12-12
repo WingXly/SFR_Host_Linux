@@ -141,7 +141,7 @@ void DataIO::TCP2::Conn::close()
 }
 
 
-size_t DataIO::TCP2::Conn::generate(char* container, const size_t size)
+size_t DataIO::TCP2::Conn::generate(std::span<char> container)
 {
-    return this->recv(container, size);
+    return this->recv(container.data(), container.size());
 }

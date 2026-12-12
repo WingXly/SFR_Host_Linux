@@ -28,7 +28,7 @@ namespace DataIO::Device
             void setup();
         
         public:
-            size_t generate(char* container, const size_t size) override;
+            size_t generate(std::span<char> container) override;
             void close() override;
             bool alive() override;
     };

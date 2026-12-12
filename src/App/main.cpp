@@ -87,17 +87,16 @@ void _conn_handler(std::stop_token stoken,
         }};
 
         // 线程主要任务
-        std::array<std::uint8_t, 1024> buf;
+        std::array<std::uint8_t, 1024>  buf = {};
+        std::span<uint8_t>              buf_span_uint8(buf);
+        std::span<char>                 buf_span_char(reinterpret_cast<char*>(buf.data()), buf.size());
         while (System::ok) {
             // 接收
-            std::size_t recv_size = conn.generate(
-                reinterpret_cast<char*>(buf.data()),
-                buf.size()
-            );
+            std::size_t recv_size = conn.generate(buf_span_char);
             if (recv_size == 0) throw std::runtime_error("连接已结束"); 
 
             // 处理
-            parser.feed_all(buf, recv_size);
+            parser.feed_all(buf_span_uint8, recv_size);
         }
 
     } catch (const DataIO::Error& e) {
@@ -174,8 +173,7 @@ int main_from_usb()
     if (!usb.alive()) throw std::runtime_error("USB串口打开失败");
 
     // 启用日志
-    auto ymd = Infomation::today();
-    std::string dir  = std::format("logs/{}", ymd);
+    std::string dir  = std::format("logs/{}", Infomation::today());
     std::string path = std::format("{}/usb.log", dir);
     auto log = Infomation::create_logfile(dir, path);
 
@@ -197,10 +195,12 @@ int main_from_usb()
     };
 
     // 开始记录
-    uint8_t buf[256] = {};
+    std::array<std::uint8_t, 256>   buf = {};
+    std::span<uint8_t>              buf_span_uint8(buf);
+    std::span<char>                 buf_span_char(reinterpret_cast<char*>(buf.data()), buf.size());
     try {
         while(System::ok) {
-            ssize_t s = usb.generate(reinterpret_cast<char*>(buf), sizeof(buf));
+            ssize_t s = usb.generate(buf_span_char);
 
             if (s == -1) {
                 const int errno_bak = errno;
@@ -212,7 +212,7 @@ int main_from_usb()
                 throw std::runtime_error("串口连接已结束");
             }
 
-            parser.feed_all(buf, static_cast<size_t>(s));
+            parser.feed_all(buf_span_uint8, static_cast<size_t>(s));
         }
 
     } catch (const Infomation::Error& e) {
