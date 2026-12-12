@@ -20,7 +20,7 @@ namespace Main {
 
 
 
-    
+
 struct Measurement {
     uint16_t angle;
     uint16_t dist;  
@@ -37,7 +37,7 @@ struct ThreadContainer {
 
 
 void _conn_handler(std::stop_token stoken,
-                   TCP2::Conn&& conn,
+                   DataIO::TCP2::Conn&& conn,
                    std::shared_ptr<std::atomic<bool>> join_request)
 {
     // 设置 stop_token 回调函数
@@ -55,7 +55,7 @@ void _conn_handler(std::stop_token stoken,
         std::string dir  = std::format("logs/{}", Infomation::today());
         std::string path = std::format("{}/{}.log", dir, tid);
         auto log = Infomation::create_logfile(dir, path);
-
+        
         // 配置解析器与解析函数
         unsigned int frame_count = 0;
         Measurement R = {};
@@ -101,13 +101,13 @@ void _conn_handler(std::stop_token stoken,
             );
         }
 
-    } catch (const TCP2::Error& e) {
+    } catch (const DataIO::Error& e) {
         if (!System::ok) {
             std::cerr << "主动退出" << std::endl;
         } else {
             std::cerr << tid << "> 通信错误: " << e.what() << std::endl;
         }
-        
+
     } catch (const Infomation::Error& e) {
         std::cerr << tid << "> 日志错误: " << e.what() << std::endl;
 
@@ -124,7 +124,7 @@ void _conn_handler(std::stop_token stoken,
 // 测试用例：AA 55 05 11 94 01 F4 75 0D
 int main_from_tcp()
 {
-    TCP2::Service server(INADDR_ANY, 8080);
+    DataIO::TCP2::Service server(INADDR_ANY, 8080);
     std::vector<Main::ThreadContainer> connections = {};
     std::cout << "等待TCP连接..." << std::endl;
 
@@ -136,7 +136,7 @@ int main_from_tcp()
             });
 
             // 监听
-            TCP2::Conn conn = server.listen(5);
+            DataIO::TCP2::Conn conn = server.listen(5);
             std::cout << "TCP建链成功" << std::endl;
             
             // 创建线程
@@ -147,7 +147,7 @@ int main_from_tcp()
             });
         }
 
-    } catch (const TCP2::Error& e) {
+    } catch (const DataIO::Error& e) {
         if (!System::ok) {
             std::cerr << "主动退出" << std::endl;
             return 1;
@@ -171,7 +171,7 @@ int main_from_tcp()
 // 测试用例：AA 55 05 11 94 01 F4 75 0D
 int main_from_usb()
 {
-    Device::Serial usb("/dev/ttyUSB0");
+    DataIO::Device::Serial usb("/dev/ttyUSB0");
     if (!usb.alive()) throw std::runtime_error("USB串口打开失败");
 
     // 启用日志
@@ -198,10 +198,10 @@ int main_from_usb()
     };
 
     // 开始记录
-    std::uint8_t buf[256] = {};
+    uint8_t buf[256] = {};
     try {
         while(System::ok) {
-            ssize_t s = usb.read(buf, sizeof(buf));
+            ssize_t s = usb.generate(reinterpret_cast<char*>(buf), sizeof(buf));
 
             if (s == -1) {
                 const int errno_bak = errno;

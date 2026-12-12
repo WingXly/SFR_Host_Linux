@@ -1,78 +1,28 @@
 #pragma once
+#include "Abc/data_source.hpp"
+
 #include <vector>
 #include <span>
 #include <stdexcept>
 #include <iostream>
-// 核心 socket API (socket, bind, listen, accept, connect, send, recv)
+
 #include <sys/socket.h>
-// 包含 IP 地址结构体 (sockaddr_in, sockaddr_in6 等)
-#include <netinet/in.h> 
-#include <arpa/inet.h>  // 包含 IP 转换函数 (inet_pton, inet_ntop)
-// 提供 close() 函数关闭文件描述符
+#include <netinet/in.h>
+#include <arpa/inet.h>
 #include <unistd.h>
-// 提供 memset() 函数，用于清零结构体
-#include <cstring> 
-// 提供 errno 全局变量和 strerror()，用于错误处理
-#include <cerrno>       
-#include <cstdio>       // 用于 printf/strerror
-// 可选：设置非阻塞 I/O 等
+#include <cstring>
+#include <cerrno>
+#include <cstdio> 
 #include <fcntl.h>
 
 
-namespace TCP2
+
+namespace DataIO::TCP2
 {
     typedef int fd_t;
 
     class Service;
-    class File;
     class Conn;
-
-    /* ---------- 异常类型 ---------- */
-
-    class Error : public std::runtime_error
-    {
-        public:
-        explicit Error(const std::string& msg):
-            std::runtime_error(msg)
-        { }              
-
-        Error(const std::string& msg, int code):
-            std::runtime_error(msg),
-            error_code_(code)
-        { }
-    
-        int code() const { return error_code_; }
-    
-        private:
-            int error_code_ = 0;
-    };
-
-    /* ---------- 文件RAII类 ---------- */
-
-    class File
-    {
-        public:
-            ~File() { this->reset(); }
-            explicit File(fd_t fd): fd_{fd} { }
-
-        public:
-            File(const File&)               = delete;
-            File& operator=(const File&)    = delete;
-            File(File&& origin): fd_{origin.fd_} { origin.fd_ = -1; }
-            File& operator=(File&&)         = delete;
-
-        public:
-            auto operator*()        -> fd_t       { return this->get(); }
-            auto operator*() const  -> const fd_t { return this->get(); }
-
-        public:
-            fd_t get() const { return fd_; };
-            void shutdown() { ::shutdown(fd_, SHUT_RDWR); }
-            void reset() noexcept { if (fd_ != -1) { shutdown(); ::close(fd_); fd_ = -1;} }
-
-        private:
-            fd_t fd_;
-    };
 
     /* ---------- 服务器 ---------- */
 
@@ -94,12 +44,12 @@ namespace TCP2
             void close();
 
         private:
-            File server_fd_;
+            DataIO::File server_fd_;
     };
 
     /* ---------- 用于通信的连接 ---------- */
 
-    class Conn
+    class Conn : public DataIO::ISource
     {
         private:
             static constexpr std::size_t READ_BUFFER_SIZE = 1024;
@@ -115,13 +65,17 @@ namespace TCP2
             Conn& operator=(Conn&&)         = delete;
 
         public:
-            auto send(const char* data, const size_t size) const -> std::size_t;
-            auto send(std::vector<char>& data) const -> std::size_t;
-            auto recv(char* container, const size_t size) -> std::size_t;
+            auto send(const char* data, const size_t size) const -> size_t;
+            auto send(std::vector<char>& data) const -> size_t;
+            auto recv(char* container, const size_t size) -> size_t;
+
+        public:
+            bool alive() override;
             void shutdown();
-            void close();
+            void close() override;
+            size_t generate(char* container, const size_t size) override;
 
         private:
-            File client_fd_;
+            DataIO::File client_fd_;
     };
 }

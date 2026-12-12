@@ -11,7 +11,6 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     src/App/main.cpp
     src/App/processor.cpp
     src/Frame/devices.cpp
-    src/Frame/syncTcp.cpp
     src/system.cpp
     src/App/log.cpp
     src/Frame/myTcp.cpp
